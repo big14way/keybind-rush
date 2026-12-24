@@ -54,7 +54,7 @@ describe('scoring', () => {
 
 describe('round defaults', () => {
   it('uses the configured default skip grace and wrong-input lock', () => {
-    expect(new Round(deck).config).toMatchObject({ skipGraceMs: 700, wrongLockMs: 350 });
+    expect(new Round(deck).config).toMatchObject({ skipGraceMs: 700, wrongLockMs: 350, teachFirst: false });
   });
 });
 
@@ -554,5 +554,147 @@ describe('Round once mode', () => {
     expect(types(events)).toEqual(['hit', 'prompt']);
     expect(round.state).toBe('playing');
     expect(round.current).not.toBeNull();
+  });
+});
+
+describe('a taught first prompt', () => {
+  it('starts with the prompt and its hint and never emits that hint again', () => {
+    const round = new Round(deck, { seed: 7, teachFirst: true });
+    const events = round.start(0);
+
+    expect(types(events)).toEqual(['prompt', 'hint']);
+    expect(events[0]).toMatchObject({ type: 'prompt', entry: round.current!.entry });
+    expect(events[1]).toEqual({ type: 'hint', entry: round.current!.entry });
+    expect(round.current?.hintShown).toBe(true);
+    expect(round.tick(2000)).toEqual([]);
+  });
+
+  it('marks a correct chord answer taught, hinted, and streak-free with hinted points', () => {
+    const round = new Round([entry('taught', 2, 'KeyA'), entry('next', 2, 'KeyB')], {
+      seed: 7, teachFirst: true, lockMs: 0,
+    });
+    round.start(0);
+
+    const events = round.attempt(round.current!.entry.keys as Chord, 100);
+    const hit = events[0] as Extract<RoundEvent, { type: 'hit' }>;
+    expect(types(events)).toEqual(['hit', 'prompt']);
+    expect(hit.record).toMatchObject({ outcome: 'hinted', taught: true, points: 23 });
+    expect(hit.streak).toBe(0);
+  });
+
+  it('scores a taught sequence with hinted points after its usual steps', () => {
+    const { round, first } = startedSequence(['KeyQ', 'KeyE'], {
+      teachFirst: true, lockMs: 0,
+    });
+    expect(types(first)).toEqual(['prompt', 'hint']);
+
+    expect(types(round.attempt(chord('KeyQ'), 100))).toEqual(['step']);
+    const events = round.attempt(chord('KeyE'), 200);
+    const hit = events[0] as Extract<RoundEvent, { type: 'hit' }>;
+    expect(types(events)).toEqual(['hit', 'prompt']);
+    expect(hit.record).toMatchObject({ outcome: 'hinted', taught: true, points: 20 });
+    expect(hit.streak).toBe(0);
+  });
+
+  it('scores the second prompt normally and starts a streak of one', () => {
+    const round = new Round(deck.slice(0, 2), {
+      seed: 7, teachFirst: true, hintAfterMs: 2000, lockMs: 0,
+    });
+    round.start(0);
+    round.attempt(round.current!.entry.keys as Chord, 100);
+
+    expect(round.current?.hintShown).toBe(false);
+    const events = round.attempt(round.current!.entry.keys as Chord, 600);
+    const hit = events[0] as Extract<RoundEvent, { type: 'hit' }>;
+    expect(hit.record.outcome).toBe('hit');
+    expect(hit.record.points).toBe(100);
+    expect(Object.hasOwn(hit.record, 'taught')).toBe(false);
+    expect(hit.streak).toBe(1);
+  });
+
+  it('does not charge wrong presses to lives or the summary, but records them and locks input', () => {
+    const round = new Round([deck[0]!], {
+      teachFirst: true, wrongLockMs: 350, lockMs: 0,
+    });
+    round.start(0);
+    const currentEntry = round.current!.entry;
+
+    const wrong = round.attempt(WRONG, 100);
+    expect(types(wrong)).toEqual(['wrong']);
+    expect(wrong[0]).toEqual({ type: 'wrong', entry: currentEntry, livesLeft: 3 });
+    expect(round.lives).toBe(3);
+    expect(round.summary().wrong).toBe(0);
+    expect(round.attempt(WRONG, 200)).toEqual([]);
+
+    const hit = round.attempt(currentEntry.keys as Chord, 450)[0] as Extract<RoundEvent, { type: 'hit' }>;
+    expect(hit.record.wrong).toBe(1);
+    expect(round.lives).toBe(3);
+    expect(round.state).toBe('playing');
+  });
+
+  it('continues after three wrong presses with three lives and retains their record count', () => {
+    const round = new Round([deck[0]!], {
+      teachFirst: true, wrongLockMs: 0, lockMs: 0,
+    });
+    round.start(0);
+
+    for (const now of [100, 200, 300]) {
+      expect(types(round.attempt(WRONG, now))).toEqual(['wrong']);
+    }
+    expect(round.state).toBe('playing');
+    expect(round.lives).toBe(3);
+    expect(round.summary().wrong).toBe(0);
+
+    const hit = round.attempt(round.current!.entry.keys as Chord, 400)[0] as Extract<RoundEvent, { type: 'hit' }>;
+    expect(hit.record.wrong).toBe(3);
+  });
+
+  it('skips an unanswered taught prompt without a taught record and applies skip grace', () => {
+    const round = new Round([deck[0]!, deck[1]!], {
+      teachFirst: true, hintAfterMs: 5000, skipAfterMs: 1000, skipGraceMs: 700,
+    });
+    round.start(0);
+
+    expect(types(round.tick(1000))).toEqual(['skip', 'prompt']);
+    const skipped = round.summary().records[0]!;
+    expect(skipped.outcome).toBe('skipped');
+    expect(Object.hasOwn(skipped, 'taught')).toBe(false);
+    expect(round.attempt(WRONG, 1100)).toEqual([]);
+    expect(round.lives).toBe(3);
+  });
+
+  it('excludes the taught hit from hinted and slowest while retaining every record', () => {
+    const round = new Round([deck[0]!], { teachFirst: true, lockMs: 0 });
+    round.start(0);
+
+    round.attempt(round.current!.entry.keys as Chord, 100);
+    const nextHit = round.attempt(round.current!.entry.keys as Chord, 200)[0] as Extract<RoundEvent, { type: 'hit' }>;
+    const summary = round.summary();
+
+    expect(summary.hinted).toBe(0);
+    expect(summary.records).toHaveLength(2);
+    expect(summary.records[0]).toMatchObject({ outcome: 'hinted', taught: true });
+    expect(Object.hasOwn(summary.records[1]!, 'taught')).toBe(false);
+    expect(summary.slowest).toEqual([nextHit.record]);
+    expect(summary.slowest.some((record) => record.taught === true)).toBe(false);
+  });
+
+  it('does not teach the first prompt in once mode', () => {
+    const round = new Round(deck, { once: true, teachFirst: true });
+
+    expect(types(round.start(0))).toEqual(['prompt']);
+    expect(round.current?.hintShown).toBe(false);
+  });
+
+  it('keeps teachFirst false behavior unchanged', () => {
+    const round = new Round(deck, { teachFirst: false, hintAfterMs: 100 });
+
+    expect(types(round.start(0))).toEqual(['prompt']);
+    expect(round.current?.hintShown).toBe(false);
+    expect(types(round.tick(100))).toEqual(['hint']);
+    const events = round.attempt(round.current!.entry.keys as Chord, 101);
+    const hit = events[0] as Extract<RoundEvent, { type: 'hit' }>;
+    expect(hit.record.outcome).toBe('hinted');
+    expect(Object.hasOwn(hit.record, 'taught')).toBe(false);
   });
 });

@@ -18,6 +18,8 @@ export interface RoundConfig {
   wrongLockMs: number;
   /** Ask each entry once, in the order given, and end the round when the last one is answered or skipped. */
   once: boolean;
+  /** Show the answer on the first prompt of a repeating round. */
+  teachFirst: boolean;
   seed: number;
 }
 
@@ -30,6 +32,7 @@ export const DEFAULT_ROUND: RoundConfig = {
   skipGraceMs: 700,
   wrongLockMs: 350,
   once: false,
+  teachFirst: false,
   seed: 1,
 };
 
@@ -42,6 +45,7 @@ export interface PromptRecord {
   ms: number;
   points: number;
   wrong: number;
+  taught?: true;
 }
 
 export type RoundEvent =
@@ -158,7 +162,12 @@ export class Round {
     if (this.phase !== 'ready') return [];
     this.phase = 'playing';
     this.startedAt = now;
-    return [this.nextPrompt(now)];
+    const prompt = this.nextPrompt(now);
+    if (this.config.teachFirst && !this.config.once) {
+      this.hintShown = true;
+      return [prompt, { type: 'hint', entry: prompt.entry }];
+    }
+    return [prompt];
   }
 
   /** Call often (every frame is fine). Emits the hint, a skip, or the end of the round. */
@@ -227,6 +236,7 @@ export class Round {
         ms,
         points,
         wrong: this.wrongOnPrompt,
+        ...(this.isTaughtPrompt() ? { taught: true as const } : {}),
       };
       this.records.push(record);
       events.push({ type: 'hit', record, streak: this.streak, score: this.scoreTotal });
@@ -235,12 +245,13 @@ export class Round {
       return events;
     }
 
-    this.totalWrong += 1;
+    const taught = this.isTaughtPrompt();
+    if (!taught) this.totalWrong += 1;
     this.wrongOnPrompt += 1;
     this.streak = 0;
-    if (this.config.lives > 0) this.livesLeft -= 1;
+    if (!taught && this.config.lives > 0) this.livesLeft -= 1;
     events.push({ type: 'wrong', entry, livesLeft: this.livesLeft });
-    if (this.config.lives > 0 && this.livesLeft <= 0) {
+    if (!taught && this.config.lives > 0 && this.livesLeft <= 0) {
       events.push(this.finish('lives'));
       return events;
     }
@@ -263,7 +274,7 @@ export class Round {
           ? (clean[middle] as number)
           : Math.round(((clean[middle - 1] as number) + (clean[middle] as number)) / 2);
     const rank: Record<Outcome, number> = { skipped: 2, hinted: 1, hit: 0 };
-    const worstFirst = [...this.records].sort(
+    const worstFirst = this.records.filter((record) => !record.taught).sort(
       (a, b) => rank[b.outcome] - rank[a.outcome] || b.ms - a.ms,
     );
     const slowest: PromptRecord[] = [];
@@ -275,7 +286,7 @@ export class Round {
     return {
       score: this.scoreTotal,
       hits: this.records.filter((r) => r.outcome === 'hit').length,
-      hinted: this.records.filter((r) => r.outcome === 'hinted').length,
+      hinted: this.records.filter((r) => r.outcome === 'hinted' && !r.taught).length,
       skipped: this.records.filter((r) => r.outcome === 'skipped').length,
       wrong: this.totalWrong,
       bestStreak: this.bestStreak,
@@ -286,7 +297,7 @@ export class Round {
     };
   }
 
-  private nextPrompt(now: number): RoundEvent {
+  private nextPrompt(now: number): Extract<RoundEvent, { type: 'prompt' }> {
     if (this.queue.length === 0) {
       this.queue = this.config.once ? [...this.entries] : promptOrder(this.entries, this.random);
     }
@@ -308,6 +319,10 @@ export class Round {
   private advanceOrFinish(now: number): RoundEvent[] {
     if (this.config.once && this.queue.length === 0) return [this.finish('done')];
     return [this.nextPrompt(now)];
+  }
+
+  private isTaughtPrompt(): boolean {
+    return this.config.teachFirst && !this.config.once && this.promptIndex === 1;
   }
 
   private finish(reason: 'time' | 'lives' | 'done'): RoundEvent {
