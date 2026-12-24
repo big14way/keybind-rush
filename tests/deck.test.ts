@@ -24,11 +24,16 @@ describe('the generated IDE deck', () => {
     const table = (name: string) =>
       (JSON.parse(read(`data/delivery/${name}.json`)) as { results: Record<string, string> }).results;
     const tab = [table('windows-chrome'), table('windows-edge')];
+    // "game" is the built game itself, put in fullscreen by a click on its own Fullscreen button.
     const fullscreen = [
       table('windows-chrome-fullscreen'),
       table('windows-chrome-fullscreen-lock'),
+      table('windows-chrome-app'),
+      table('windows-chrome-game'),
       table('windows-edge-fullscreen'),
       table('windows-edge-fullscreen-lock'),
+      table('windows-edge-app'),
+      table('windows-edge-game'),
     ];
     let checked = 0;
     for (const entry of IDE_DECK.win) {

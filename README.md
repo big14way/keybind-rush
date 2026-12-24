@@ -39,8 +39,8 @@ Four pages:
 them: after that the game, the board and the staff page load and run with the cable out, and scores
 stay on the machine. On a phone the game can be added to the home screen and opens like an app.
 
-Not done yet: an unattended run over real hours, a Windows machine with a real keyboard (Windows was
-measured with key events sent by software), and any measurement on Linux.
+Not done yet: an unattended run over real hours, and a Windows or Linux machine with a physical
+keyboard and a full desktop (both were measured with key events sent by software).
 
 ## What exists today
 
@@ -64,9 +64,9 @@ measured with key events sent by software), and any measurement on Linux.
 | Take-home card page and its link format | `card.html`, `src/card.ts`, `src/card-link.ts` | Works on the public address; opened on an iPhone from the QR code on 24 December 2026 |
 | Soak test: 1,000 rounds per deck by a bot, 0 errors, element count flat (never above 109), memory estimate not growing | `/?soak=1000`, `data/soak/` | Run on 24 December 2026 on macOS; a fast clock, not real hours |
 | Works offline after one visit; installable | `src/offline-worker.js`, `vite.config.ts`, `public/` | Checked on 24 December 2026 in Chromium: opened one page from a local server, stopped the server, then loaded and used all four pages |
-| Fullscreen asks for Keyboard Lock, so a stray "close tab" reaches the game instead of closing it | `src/main.ts`, `src/platform.ts` | Unit-tested against a stand-in. The game's own Fullscreen button has not been pressed in Chrome or Edge; a test page that makes the same two calls was measured on Windows (below): close tab, new window and the rest reached it in fullscreen, with Keyboard Lock and without. Not measured on macOS, where the test machine's browser has no Keyboard Lock and the game asks before closing during a round |
+| Fullscreen asks for Keyboard Lock, so a stray "close tab" reaches the game instead of closing it | `src/main.ts`, `src/platform.ts` | Unit-tested against a stand-in. Measured on Windows in Chrome and Edge and on Linux in Chrome (below): the built game was put in fullscreen by a real click on its own Fullscreen button, and close tab, new window and the rest then reached it. Not measured on macOS, where the test machine's browser has no Keyboard Lock and the game asks before closing during a round |
 | Key-delivery table for macOS | `data/delivery/macos-chromium.json` | 77 combinations measured |
-| Key-delivery tables for Windows, Chrome and Edge: plain tab, fullscreen, fullscreen with Keyboard Lock | `data/delivery/windows-*.json`, `tools/delivery/measure.py`, `.github/workflows/key-delivery.yml` | All 71 of the deck's Windows shortcuts measured in each browser and each mode on 24 December 2026. A test fails if the deck asks for a Windows shortcut that was not measured as delivered where the game offers it |
+| Key-delivery tables for Windows (Chrome, Edge) and Linux (Chrome): plain tab, fullscreen, fullscreen with Keyboard Lock, app window, and the game itself in fullscreen | `data/delivery/windows-*.json`, `data/delivery/linux-*.json`, `tools/delivery/measure.py`, `.github/workflows/key-delivery.yml` | All 71 shortcuts of the deck's actions in the Windows/Linux keymap, measured in each browser and mode on 24 December 2026. Tests fail if the deck asks for a shortcut that was not measured as delivered where the game offers it |
 
 ## Where the shortcuts come from
 
@@ -106,6 +106,22 @@ once without: all 71 reached the page in both browsers, those four included, and
 fullscreen. So on Windows the game's fullscreen is enough for the five prompts it holds back from an
 ordinary tab; Keyboard Lock was not needed for any shortcut in the deck.
 
+Two more modes were measured the same way. In an app window (the browser's `--app` switch, the kind
+of window an installed web app gets) all 71 reached the page in both browsers. And the built game
+itself was served as it is, put in fullscreen by a real click on its own Fullscreen button, and sent
+the same 71: all arrived in both browsers. The first such run needed a second try for one shortcut:
+Shift+F10, the answer to "Run", had opened the browser's context menu on a screen outside a round,
+and the menu swallowed the next key. The game now refuses the browser's context menu; in the run
+after that change every shortcut arrived on the first try.
+
+Linux uses the same keymap. Chrome 159 on Linux (a GitHub-hosted Ubuntu machine, a virtual display,
+keys sent through X11, a window manager set to take no shortcuts) gave the same picture with one
+difference: Ctrl+Alt+F7 (Show Usages) never reached the page in any mode. Ctrl+Alt with a function
+key switches consoles on Linux, and the page got only Ctrl and Alt. The game leaves that prompt out
+on Linux. In a plain tab 66 of 71 arrived (the browser's four, and Ctrl+Alt+F7); in fullscreen, in
+an app window and with the game itself in fullscreen, 70 of 71. A desktop such as GNOME or KDE keeps
+further shortcuts for itself; none was measured.
+
 The Windows deck now asks in an ordinary tab only for shortcuts measured as delivered in both
 browsers. Shortcuts Chromium reserves stay marked for an app window or fullscreen (an installed app
 window was not measured) even where one was
@@ -113,11 +129,12 @@ measured as delivered: Ctrl+Shift+T (reopen closed tab) reached the page only be
 opened test browser had no closed tab. Three Windows shortcuts are left out for reasons a
 measurement cannot settle (Alt+Insert: many keyboards have no Insert key; Ctrl+Alt+Left and
 Ctrl+Alt+Right: some graphics drivers rotate the display). The deck did not change: every prompt it
-already had was measured as delivered. Linux shares the keymap and has not been measured.
+already had was measured as delivered.
 
-To repeat the Windows measurement, start the "Key delivery on Windows" workflow on GitHub; it prints
-all six tables. What it does not cover: a physical keyboard, a laptop's Fn layer, and programs on a
-booth machine that take shortcuts for themselves, which is what the staff page's keyboard check is for.
+To repeat the measurements, start the "Key delivery on Windows" workflow on GitHub (it covers Linux
+too); each job prints its table. What they do not cover: a physical keyboard, a laptop's Fn layer, a
+full Linux desktop, and programs on a booth machine that take shortcuts for themselves, which is
+what the staff page's keyboard check is for.
 
 ## Run it
 
@@ -126,7 +143,7 @@ Needs Node 22.18 or newer and pnpm.
 ```sh
 pnpm install
 pnpm dev         # play at the address it prints
-pnpm test        # 261 tests
+pnpm test        # 264 tests
 pnpm deck        # regenerate the deck from the keymap files
 pnpm typecheck
 ```

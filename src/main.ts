@@ -3,7 +3,7 @@ import { type Attempt, InputReader, sameBinding } from './engine/input.ts';
 import { type PromptRecord, Round, type RoundEvent, type RoundSummary } from './engine/round.ts';
 import type { Binding, DeckEntry, Platform, Reach } from './engine/types.ts';
 import { openLiveLink } from './live.ts';
-import { detectPlatform, keyboardLock, playable } from './platform.ts';
+import { detectPlatform, isLinux, keyboardLock, playable, takenByLinux } from './platform.ts';
 import { practiceEntries } from './practice.ts';
 import { rankFor } from './rank.ts';
 import { encodeCard } from './card-link.ts';
@@ -186,11 +186,13 @@ function reach(): Reach {
   return 'tab';
 }
 
+const onLinux = platform === 'win' && isLinux(navigator.userAgent, navigator.platform);
+
 function entriesForThisMachine(): DeckEntry[] {
   return playable(deck.entries[platform], reach(), {
     functionKeys: settings.functionKeys,
     navigationKeys: settings.navigationKeys,
-  }).filter((entry) => !blocked.has(entry.id));
+  }).filter((entry) => !blocked.has(entry.id) && !(onLinux && takenByLinux(entry)));
 }
 
 function capsFor(binding: Binding): Keycap[] {

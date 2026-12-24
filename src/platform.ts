@@ -4,6 +4,21 @@ export function detectPlatform(userAgent: string, platformHint = ''): Platform {
   return /Mac|iPhone|iPad/i.test(`${platformHint} ${userAgent}`) ? 'mac' : 'win';
 }
 
+/** A Linux desktop. It uses the Windows keymap, but the system keeps a few shortcuts for itself. */
+export function isLinux(userAgent: string, platformHint = ''): boolean {
+  const text = `${platformHint} ${userAgent}`;
+  return /Linux|X11|CrOS/i.test(text) && !/Android/i.test(text);
+}
+
+/**
+ * Ctrl+Alt+F1 to F12 switch consoles on Linux, and the display server takes them before any program.
+ * Measured for Ctrl+Alt+F7 (data/delivery/linux-chrome-*.json): the page got Ctrl and Alt and no F7.
+ */
+export function takenByLinux(entry: DeckEntry): boolean {
+  const keys = entry.keys;
+  return keys.kind === 'chord' && keys.ctrl && keys.alt && /^F\d+$/.test(keys.code);
+}
+
 export interface KeyboardFacts {
   /** F1 to F12 work without holding Fn. */
   functionKeys: boolean;
