@@ -50,15 +50,15 @@ were slowest on, with a button to practise them.
 - **JetBrains Air** (inside WebStorm): Junie's sessions show up in its Agent Sessions panel. Since
   task 7, a task's changes are left uncommitted and gone through in Air's Code Review in WebStorm
   before they are committed.
-- **Junie** (JetBrains' coding agent, command line, free Lite plan): given eighteen tasks so far: the
+- **Junie** (JetBrains' coding agent, command line, free Lite plan): given nineteen tasks so far: the
   score export, the take-home card link, key sequences in the round engine, picking the four tap
   options for a phone, what the small editor shows for each action, the tests for the platform
   module, the title a round earns, the round engine's once mode for the drill, saving a drill's
   result with the score, the day's drill summary, the per-prompt counts, the pauses after a
   timed-out prompt and a wrong key, the practise link from the card, the deck builder's use
   of the Windows tables, the first prompt that is shown with its answer, the score to beat
-  that staff can put up, the check that keeps rude callsigns off the board, and the warm-up
-  with its two-key level. Each prompt, what Junie changed and what was checked afterwards is
+  that staff can put up, the check that keeps rude callsigns off the board, the warm-up
+  with its two-key level, and the module that works out which letter each key types. Each prompt, what Junie changed and what was checked afterwards is
   in `docs/junie-tasks.md`, and each has its own commit. Junie reads its rules from `.junie/AGENTS.md`.
 - The rest of the code so far was written with Claude Code.
 
@@ -128,6 +128,7 @@ by software).
 | Board for a second screen: today's scores, now playing, player counts | `board.html`, `src/board.ts`, `src/live.ts` | Works; checked by hand with two tabs in Chromium |
 | Staff page: setup, CSV download, closing the board, keyboard check | `staff.html`, `src/staff.ts`, `src/settings.ts`, `src/store.ts` | Works; checked by hand in Chromium. The keyboard check was tried with scripted key presses only |
 | Callsign check: a rude name (also spelled with digits, spaces or stretched letters) is swapped for a random callsign before it reaches the board; staff can add words of their own | `src/callsign.ts`, `tests/callsign.test.ts`, `src/staff.ts` | Works; 12 tests, and five names typed into the game by a script (a plain name and a number name kept, a rude one, a staff-banned one and an empty one swapped). A short built-in English list: it misses words, and it refuses a few real names that contain one |
+| Keyboards that are not US: an answer goes by the letter printed on the key, as in the IDE (on a German keyboard Undo is the key printed Z). The layout comes from the browser where it tells (Chrome, Edge) and is learnt from key presses elsewhere; the on-screen keyboard prints what the keys type; shortcuts on punctuation keys the keyboard has elsewhere are left out | `src/engine/layout.ts`, `tests/layout.test.ts`, `src/keys.ts`, `src/ui/keyboard.ts` | Works; 26 tests, five real key tables run through the module, and seven rounds of the real game played with key events as US, German and French keyboards send them: 0 wrong presses. Not tried on a physical German or French keyboard. Where the browser does not report the layout, the game assumes US until a moved letter has been pressed on that machine |
 | A warm-up and a two-key level: the first three prompts of a round need two keys at most; with Level set to "Two keys at most" every prompt does (34 of the 59 macOS prompts of the IDE deck, 33 of 64 on Windows, 12 of the 30 Arena combos) | `src/engine/simple.ts`, `tests/simple.test.ts`, `src/engine/round.ts`, `src/staff.ts` | Works; 16 tests, the real decks tried over 300 shuffles each, and four scripted rounds in a browser (no prompt over two keys at the two-key level, on both decks). Both levels share one board |
 | A score to beat, set by staff: a name and a score shown on the start screen, in the result ("You beat ZED by 150.") and on the board, with a count of who beat it today | `src/target.ts`, `tests/target.test.ts`, `src/staff.ts` | Works; 12 tests, and one scripted round with a target set, looked at on all three screens |
 | QR codes, read back in tests by a separate QR reader | `src/ui/qr.ts`, `tests/qr.test.ts` | Tested; scanned off a laptop screen with an iPhone camera on 24 December 2026 |
@@ -171,7 +172,7 @@ Needs Node 22.18 or newer and pnpm.
 ```sh
 pnpm install
 pnpm dev         # play at the address it prints
-pnpm test        # 317 tests
+pnpm test        # 343 tests
 pnpm deck        # regenerate the deck from the keymap files
 pnpm typecheck
 ```

@@ -1,3 +1,4 @@
+import { type KeyLayout, US_LAYOUT } from '../engine/layout.ts';
 import type { Platform } from '../engine/types.ts';
 import { el } from './dom.ts';
 
@@ -60,6 +61,8 @@ export interface OnScreenKeyboard {
   /** Show a physical key as held down or released. */
   press(code: string, down: boolean): void;
   releaseAll(): void;
+  /** Print on each letter and punctuation key what it types on this keyboard; blank where that is not known. */
+  relabel(layout: KeyLayout): void;
 }
 
 export function createKeyboard(platform: Platform): OnScreenKeyboard {
@@ -98,6 +101,12 @@ export function createKeyboard(platform: Platform): OnScreenKeyboard {
     },
     releaseAll() {
       for (const key of keys.values()) key.classList.remove('is-down');
+    },
+    relabel(layout) {
+      for (const code of US_LAYOUT.keys()) {
+        const key = keys.get(code);
+        if (key) key.textContent = (layout.get(code) ?? '').toUpperCase();
+      }
     },
   };
 }

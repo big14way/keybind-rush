@@ -2,6 +2,8 @@
 // which shortcuts actually reach the game on this keyboard and browser.
 
 import { DECKS } from './decks/index.ts';
+import { typable } from './engine/layout.ts';
+import { askBrowser, deckCode, keyLayout, layoutLabel, notePress } from './keys.ts';
 import { attemptMatches, InputReader } from './engine/input.ts';
 import type { DeckEntry, Platform } from './engine/types.ts';
 import { openLiveLink } from './live.ts';
@@ -284,13 +286,28 @@ interface KeyCheck {
   reader: InputReader;
 }
 
-function entriesToCheck(): DeckEntry[] {
+function entriesOnThisKeymap(): DeckEntry[] {
   const platform = platformOf(settings);
   // Everything a browser tab can get on this keymap; the keyboard switches above still apply.
   return playable(DECKS[settings.deck].entries[platform], 'tab', {
     functionKeys: settings.functionKeys,
     navigationKeys: settings.navigationKeys ?? platform === 'win',
   });
+}
+
+function entriesToCheck(): DeckEntry[] {
+  return entriesOnThisKeymap().filter((entry) => typable(entry.keys, keyLayout()));
+}
+
+/** What the page knows about this machine's keyboard layout, for staff. */
+function layoutLine(): string {
+  const label = layoutLabel();
+  if (label === 'US') return 'Keyboard layout: US, as far as the keys pressed on this machine show.';
+  const leftOut = entriesOnThisKeymap().length - entriesToCheck().length;
+  return (
+    `Keyboard layout: ${label === 'other' ? 'not US' : label}. Answers go by the letter printed on each key.` +
+    (leftOut > 0 ? ` ${leftOut} shortcuts on punctuation keys are left out on this keyboard.` : '')
+  );
 }
 
 function caps(entry: DeckEntry): HTMLElement {
@@ -348,6 +365,7 @@ function checkSection(): HTMLElement {
         { class: 's-facts' },
         `Press each of the ${total} shortcuts once. Any that the browser, the system or another program takes before the game sees it is left out of rounds on this machine. It takes about two minutes.`,
       ),
+      el('p', { class: 's-hint' }, layoutLine()),
       settings.blocked.length === 0
         ? el('p', { class: 's-hint' }, 'No shortcut is left out on this machine.')
         : el('p', { class: 's-hint' }, `Left out now (${settings.blocked.length}): ${settings.blocked.map((id) => names.get(id) ?? id).join(', ')}.`),
@@ -398,8 +416,11 @@ function onCheckKey(event: KeyboardEvent): void {
     render();
     return;
   }
+  notePress(event);
+  // The key printed with the letter counts, and so does the key in its US position.
+  const code = entry.keys.kind === 'chord' && entry.keys.code === event.code ? event.code : deckCode(event.code);
   const attempt = check.reader.feed(
-    { code: event.code, key: event.key, meta: event.metaKey, ctrl: event.ctrlKey, alt: event.altKey, shift: event.shiftKey, repeat: event.repeat },
+    { code, key: event.key, meta: event.metaKey, ctrl: event.ctrlKey, alt: event.altKey, shift: event.shiftKey, repeat: event.repeat },
     performance.now(),
   );
   if (attempt && attemptMatches(attempt, entry)) step('arrived');
@@ -435,5 +456,9 @@ link.listen((message) => {
 });
 
 render();
+// Where the browser can say what the keys type, show it once it has answered.
+void askBrowser().then(() => {
+  if (!check && !(document.activeElement instanceof HTMLInputElement)) render();
+});
 
 registerOffline();

@@ -1,6 +1,7 @@
 import { DECKS } from './decks/index.ts';
 import { type Attempt, InputReader, sameBinding } from './engine/input.ts';
 import { type PromptRecord, Round, type RoundEvent, type RoundSummary } from './engine/round.ts';
+import { typable } from './engine/layout.ts';
 import { simpleOnly } from './engine/simple.ts';
 import type { Binding, DeckEntry, Platform, Reach } from './engine/types.ts';
 import { openLiveLink } from './live.ts';
@@ -16,6 +17,7 @@ import { NAME_LIMIT, safeName } from './callsign.ts';
 import { startLine, targetLine, targetOf, withTarget } from './target.ts';
 import { clear, el } from './ui/dom.ts';
 import { createEditor, type MiniEditor } from './ui/editor.ts';
+import { askBrowser, deckCode, keyFor, keyLayout, notePress, onLayoutChange } from './keys.ts';
 import { createKeyboard, type OnScreenKeyboard } from './ui/keyboard.ts';
 import { type Keycap, keycaps } from './ui/labels.ts';
 import { qrSvg } from './ui/qr.ts';
@@ -192,6 +194,36 @@ function reach(): Reach {
 
 const onLinux = platform === 'win' && isLinux(navigator.userAgent, navigator.platform);
 
+/** The deck codes whose keys are lit as the hint, kept so they can move if the layout turns out different. */
+let litKeys: string[] = [];
+
+function lightKeys(codes: string[]): void {
+  litKeys = codes;
+  keyboard?.hint(codes.map(keyFor));
+}
+
+// The keyboard's layout became known, or turned out different: reprint the keys and move the hint.
+onLayoutChange(() => {
+  keyboard?.relabel(keyLayout());
+  keyboard?.hint(litKeys.map(keyFor));
+});
+void askBrowser();
+
+/**
+ * The deck code for a pressed key: the letter printed on it. The key in the US position of the
+ * answer counts as well, because that is the key the on-screen keyboard showed until the layout
+ * was known.
+ */
+function pressedCode(code: string): string {
+  const current = round?.current;
+  if (current) {
+    const { keys, also } = current.entry;
+    const wanted = keys.kind === 'seq' ? [keys.codes[current.step]] : [keys, ...also].map((binding) => (binding.kind === 'chord' ? binding.code : ''));
+    if (wanted.includes(code)) return code;
+  }
+  return deckCode(code);
+}
+
 /** How many prompts at the start of a round are two-key ones. */
 const WARM_UP = 3;
 
@@ -199,7 +231,10 @@ function entriesForThisMachine(): DeckEntry[] {
   const entries = playable(deck.entries[platform], reach(), {
     functionKeys: settings.functionKeys,
     navigationKeys: settings.navigationKeys,
-  }).filter((entry) => !blocked.has(entry.id) && !(onLinux && takenByLinux(entry)));
+  })
+    .filter((entry) => !blocked.has(entry.id) && !(onLinux && takenByLinux(entry)))
+    // A shortcut on a punctuation key is asked only where that key is where the IDE expects it.
+    .filter((entry) => typable(entry.keys, keyLayout()));
   if (settings.level !== 'simple') return entries;
   // The level staff pick for a general crowd: two keys at most. Never an empty deck.
   const simple = simpleOnly(entries);
@@ -476,6 +511,8 @@ function showPlay(demo = false, drilled: Drill | null = null): void {
   show(demo ? 'demo' : 'play');
   drill = drilled;
   keyboard = touch ? NO_KEYBOARD : createKeyboard(platform);
+  keyboard.relabel(keyLayout());
+  litKeys = [];
   playEntries = entriesForThisMachine();
   panel = touch ? createTouchPanel() : null;
   const timeFill = el('span', { class: 'time-fill' });
@@ -755,6 +792,7 @@ const NO_KEYBOARD: OnScreenKeyboard = {
   hint: () => undefined,
   press: () => undefined,
   releaseAll: () => undefined,
+  relabel: () => undefined,
 };
 
 /** A tap is an answer, exactly as a key press is. */
@@ -885,7 +923,7 @@ function handle(events: RoundEvent[]): void {
         if (event.index === 1) answerLine('wait', touch ? deck.waitingTouch : deck.waiting);
         panel?.prompt(event.entry);
         wrongOnPrompt = false;
-        keyboard.hint([]);
+        lightKeys([]);
         reader.reset();
         // The demo's player is quick most of the time and now and then waits for the hint.
         if (bot) bot.dueAt = clock() + (Math.random() < 0.25 ? 2_700 : 800 + Math.random() * 700);
@@ -898,7 +936,7 @@ function handle(events: RoundEvent[]): void {
           capElements(event.entry.keys, 'is-hint'),
         );
         panel?.hint(event.entry, round?.current?.step ?? 0);
-        keyboard.hint(capsFor(event.entry.keys).map((cap) => cap.code));
+        lightKeys(capsFor(event.entry.keys).map((cap) => cap.code));
         sound.hint();
         break;
       }
@@ -907,7 +945,7 @@ function handle(events: RoundEvent[]): void {
         hud.name.replaceChildren(comboChips(event.entry.keys.codes, event.done));
         // With the hint showing, only the keys still to press stay lit.
         if (round?.current?.hintShown) {
-          keyboard.hint(event.entry.keys.codes.slice(event.done));
+          lightKeys(event.entry.keys.codes.slice(event.done));
           panel?.hint(event.entry, event.done);
         }
         sound.tick();
@@ -951,7 +989,7 @@ function handle(events: RoundEvent[]): void {
           answerLine('bad', `Not that one. ${VERB}`, capElements(event.entry.keys, 'is-hint'));
           panel?.hint(event.entry, 0);
           // A combo starts again from its first key, so every key of it is lit again.
-          keyboard.hint(capsFor(event.entry.keys).map((cap) => cap.code));
+          lightKeys(capsFor(event.entry.keys).map((cap) => cap.code));
         }
         pulse('is-wrong');
         sound.wrong();
@@ -977,6 +1015,7 @@ function handle(events: RoundEvent[]): void {
 
 function onKeyDown(event: KeyboardEvent): void {
   const now = clock();
+  notePress(event);
   keyboard?.press(event.code, true);
 
   if (screen === 'play') {
@@ -986,7 +1025,7 @@ function onKeyDown(event: KeyboardEvent): void {
     if (!round) return;
     const attempt = reader.feed(
       {
-        code: event.code,
+        code: pressedCode(event.code),
         key: event.key,
         meta: event.metaKey,
         ctrl: event.ctrlKey,
@@ -1119,8 +1158,9 @@ function botPlays(now: number): void {
     // No lit keys in the soak test: thousands of pending timers would be the test's own leak.
     if (soak) return;
     const board = keyboard;
-    codes.forEach((code) => board?.press(code, true));
-    window.setTimeout(() => codes.forEach((code) => board?.press(code, false)), 220);
+    const pressed = codes.map(keyFor);
+    pressed.forEach((code) => board?.press(code, true));
+    window.setTimeout(() => pressed.forEach((code) => board?.press(code, false)), 220);
   };
   if (keys.kind === 'seq') {
     const code = keys.codes[current.step] as string;

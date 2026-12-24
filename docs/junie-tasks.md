@@ -725,3 +725,50 @@ Prompt:
 >    c. tests/settings.test.ts: the default, cleaning (a wrong value, a wrong type), the address override both ways, and saving and loading.
 >
 > Follow .junie/AGENTS.md. Do not change any file other than src/engine/simple.ts, src/engine/round.ts, src/settings.ts, tests/simple.test.ts, tests/round.test.ts and tests/settings.test.ts. Finish only when `pnpm test` and `pnpm typecheck` both pass.
+
+## 19. Keyboards that are not US: the letter printed on the key counts (24 December 2026)
+
+- Why: the game matched a press by its position on a US keyboard. On a German or Czech keyboard the key printed Z sits where a US keyboard has Y, so pressing Z for Undo counted as wrong; a French keyboard moves A, Q, W, Z and M. The IDE itself goes by the letter, and so should a game that teaches its shortcuts.
+- Session: `session-261224-205638-16ym` (27 model calls, listed in WebStorm as "Implement Keyboard Layout Detection and Translation Module"), model `junie-lite/gpt-6-luna`.
+- Files it changed: two new files, `src/engine/layout.ts` (146 lines) and `tests/layout.test.ts` (192 lines). Nothing else.
+- Checked afterwards: the module was run from the command line on five key tables typed out from the printed layouts (US, German, French, Dvorak, Russian), both as a full table and learnt one press at a time: every printed letter came out as its deck letter, the key to light was the right one, a stored US keyboard swapped for a German one was picked up after one press of Z, and an Option chord or a dead key taught nothing. The two files were then opened in JetBrains Air's Code Review in WebStorm, and "All Tests" was run from WebStorm: 343 passed. Committed as Junie wrote it.
+- Used afterwards by Claude Code, in the next commit: `src/keys.ts` asks the browser for the layout where it tells (Chrome, Edge), learns it from every real key press elsewhere and remembers it on the machine; the game translates each press, leaves out shortcuts on punctuation keys the keyboard has elsewhere, reprints the on-screen keyboard and lights the right key; the staff page says which layout it has seen and uses it in the keyboard check.
+- Then tried in the real game with key events as each keyboard sends them (the key's position as `code`, the letter it types as `key`, sent through the browser's own input channel): seven rounds on US, German and French keys, with the layout learnt and with the browser telling it, on both decks. 0 wrong presses and 0 page errors; every prompt on a moved letter was a hit; the on-screen keyboard reprinted itself when the layout became known.
+- Limits: not tried on a physical German or French keyboard. In a browser that does not report the layout (Firefox, Safari, Brave) the game assumes US until a moved letter has been pressed on that machine, so the first round there can still ask for a punctuation shortcut. Shortcuts on punctuation keys are left out on other layouts (4 of 59 on macOS, 2 of 64 on Windows) instead of being translated. A layout with no Latin letters is played by position.
+
+Prompt:
+
+> The game matches a press by KeyboardEvent.code, which names a key by its position on a US keyboard. On a German or Czech keyboard (QWERTZ) the key printed Z sends code KeyY, so a visitor who presses Z for Undo is told it is wrong; a French keyboard (AZERTY) moves A, Q, W, Z and M. The deck's codes should mean "the key that types this letter". This task adds a small pure module that works out which letter each key types and translates between the two; the screens and the key handler are not part of it.
+>
+> Read src/engine/types.ts and src/engine/input.ts first, and tests/input.test.ts for the style of the tests.
+>
+> Create src/engine/layout.ts with named exports only, no DOM and no browser globals:
+>
+> 1. `export type KeyLayout = ReadonlyMap<string, string>`: KeyboardEvent.code to the lower-case character that key types with no modifier.
+>
+> 2. Two private sets of codes. LETTER_CODES: KeyA to KeyZ. PUNCTUATION_CODES: Minus, Equal, BracketLeft, BracketRight, Backslash, Semicolon, Quote, Backquote, Comma, Period, Slash. Digits and every other key are never translated.
+>
+> 3. Three exported tables:
+>    a. `US_LAYOUT`: the 26 letter codes to their own letters, and the 11 punctuation codes to - = [ ] \ ; ' ` , . /
+>    b. `QWERTZ_LAYOUT`: the 26 letter codes only, as US but KeyY types z and KeyZ types y. No punctuation entries.
+>    c. `AZERTY_LAYOUT`: letters only: KeyQ types a, KeyA types q, KeyW types z, KeyZ types w, Semicolon types m, every other letter code except KeyM types its own letter, and KeyM has no entry (it types a comma there). No other punctuation entries.
+>
+> 4. `learn(evidence: KeyLayout, press: { code: string; key: string; alt: boolean }): KeyLayout`. One real key press as evidence. It counts only when `alt` is false, `key` is exactly one character a to z or A to Z, and `code` is in LETTER_CODES or PUNCTUATION_CODES. Then the result is a new map in which `code` holds the lower-cased letter and no other code holds that same letter. When the press does not count, or `code` already holds that letter, return the very same map object that was passed in, so a caller can tell by identity that nothing changed. Never change the map passed in.
+>
+> 5. `resolveLayout(evidence: KeyLayout): KeyLayout`. The first of US_LAYOUT, QWERTZ_LAYOUT, AZERTY_LAYOUT (in that order) that holds, for every entry of the evidence, the same letter for that code; that table object itself is returned. Empty evidence therefore gives US_LAYOUT. If none of the three agrees, return a new map: US_LAYOUT with each evidence entry written over it, and with any other code that held the same letter removed.
+>
+> 6. `fromLayoutMap(entries: Iterable<readonly [string, string]>): KeyLayout`. For what a browser's navigator.keyboard.getLayoutMap() gives. Keeps only entries whose code is in LETTER_CODES or PUNCTUATION_CODES and whose value is exactly one character; the value is lower-cased. Everything else is dropped.
+>
+> 7. `logicalCode(code: string, layout: KeyLayout): string`. If the layout holds a letter a to z for `code`, the result is 'Key' and that letter in upper case; otherwise `code` unchanged. Example: with QWERTZ_LAYOUT, KeyY gives KeyZ; with AZERTY_LAYOUT, Semicolon gives KeyM and KeyM gives KeyM (no entry); Digit1, Enter and F6 are always unchanged.
+>
+> 8. `physicalCode(code: string, layout: KeyLayout): string`. The other direction, for lighting up the right key: if `code` is in LETTER_CODES, the code in the layout that holds that letter, or `code` itself if no code holds it. Any other code is returned unchanged. Example: with QWERTZ_LAYOUT, KeyZ gives KeyY; with AZERTY_LAYOUT, KeyM gives Semicolon.
+>
+> 9. `typable(binding: Binding, layout: KeyLayout): boolean`. Whether a prompt can be asked on this keyboard. Look at the binding's codes (a chord's `code`, every code of a sequence, none for a double tap). The binding is typable unless one of its codes is in PUNCTUATION_CODES and the layout does not hold for that code exactly the character US_LAYOUT holds. So everything is typable on US_LAYOUT, and on QWERTZ_LAYOUT a chord on Slash is not typable while chords on KeyZ, Digit1, Enter or F6 are.
+>
+> 10. `layoutName(layout: KeyLayout): 'US' | 'QWERTZ' | 'AZERTY' | 'other'`. Compares letters only: 'US' if every one of the 26 letter codes holds its own letter; 'QWERTZ' if every entry of QWERTZ_LAYOUT is held with the same letter; 'AZERTY' if every entry of AZERTY_LAYOUT is held with the same letter and KeyM does not hold m; otherwise 'other'.
+>
+> 11. `cleanEvidence(input: unknown): KeyLayout`. For evidence read back from storage: if `input` is a plain object, take its entries in order and feed each through `learn` (as code, key, alt false), starting from an empty map, skipping values that are not strings. Anything else gives an empty map.
+>
+> Create tests/layout.test.ts covering every export. Include at least: the three tables' sizes and their differing keys; learn with a counting press, with alt held, with a digit, a symbol, a two-character key such as 'Dead' or 'Enter', an upper-case letter, a code outside both sets, a repeat of what is already known (same object back), and a letter moving from one code to another (the old code loses it); resolveLayout with empty evidence, with only keys that all three tables share (US), with KeyY typing z (QWERTZ, the table object itself), with KeyQ typing a (AZERTY), with Semicolon typing m (AZERTY), and with a Dvorak-like press (KeyS typing o: a new map where KeyS types o, KeyO no longer types o, and KeyA still types a); fromLayoutMap dropping digits, long values and unknown codes and lower-casing; logicalCode and physicalCode on all three tables including the examples above, and that physicalCode(logicalCode(code)) gives back the code for every letter code of QWERTZ_LAYOUT and every code of AZERTY_LAYOUT; typable for a chord, a sequence and a double tap on each table; layoutName for the three tables, for a full German map built with fromLayoutMap (letters as QWERTZ plus punctuation such as BracketLeft typing ü), and for the Dvorak-like map ('other'); cleanEvidence with an object, with non-string values, with null, an array and a string.
+>
+> Follow .junie/AGENTS.md. Do not change any file other than src/engine/layout.ts and tests/layout.test.ts. Finish only when `pnpm test` and `pnpm typecheck` both pass.
