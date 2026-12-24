@@ -105,3 +105,70 @@ Prompt:
 > Tests must cover: the right answer is present exactly once; four results from a large deck; no two results are the same binding; a candidate equal to something in entry.also is never offered; sequence candidates are never offered; similar candidates are preferred (build a deck where three candidates share the code or modifiers and many do not, and check the three similar ones are chosen across several seeds); the same seed gives the same result and different seeds give different orders for at least one seed pair; a small deck gives a shorter result; a sequence entry gives [entry.keys]; `entries` containing the entry itself does not produce a duplicate; the input arrays are not mutated. Use createRng from src/engine/rng.ts for seeded randomness.
 >
 > Follow .junie/AGENTS.md. Do not change any other file. Finish only when 'pnpm test' and 'pnpm typecheck' both pass (if typecheck fails only in a file you did not touch, say so and stop). Do not commit.
+
+## 5. What the mini editor shows for each action (24 December 2026)
+
+- Session: `session-261224-113328-o3vb`, model `junie-lite/gpt-6-luna` (free Junie Lite plan), 25 model calls.
+- Files it created: `src/editor-effects.ts`, `tests/editor-effects.test.ts`. Nothing else.
+- Checked afterwards: read the code against each row of the prompt; `pnpm test` and `pnpm typecheck` pass. Committed unchanged.
+- The drawing code that turns these frames into the editor on screen (`src/ui/editor.ts`) was not written by Junie.
+
+Prompt:
+
+> Create src/editor-effects.ts and tests/editor-effects.test.ts. Next to each prompt the game shows a tiny code editor, and after a correct answer the editor shows what that IDE action does. This module is the pure part: it returns what the editor should show. No DOM, no timers.
+>
+> export type LineMark = 'added' | 'changed' | 'removed' | 'selected' | 'current';
+> export interface EditorLine { text: string; mark?: LineMark; breakpoint?: boolean; caret?: boolean }
+> export interface EditorFrame {
+>   lines: EditorLine[];
+>   /** A floating list, such as a search box or a completion list. */
+>   popup: { title: string; items: string[] } | null;
+>   /** One line under the code, such as "Running". */
+>   status: string | null;
+>   /** The project tree is showing. */
+>   sidebar: boolean;
+> }
+> export const BASE_LINES: readonly string[]   // the six lines below, exactly
+> export function baseFrame(): EditorFrame
+> export function effectFrame(effect: string, label: string): EditorFrame
+>
+> The base code, lines numbered from 0 (two-space indent, single quotes):
+> 0  function greet(player) {
+> 1    const name = player.name
+> 2    const msg = 'gg ' + name
+> 3    console.log(msg)
+> 4    player.cheer()
+> 5  }
+>
+> baseFrame(): the six lines with no marks, caret: true on line 3 only, popup null, status null, sidebar false.
+>
+> effectFrame(effect, label) starts from baseFrame() and changes only what the row says. `label` is the action's display name and is used only as a popup title.
+> - 'duplicate': a copy of line 3 is inserted after it; the copy (index 4) has mark 'added' and the caret; line 3 loses the caret. Seven lines.
+> - 'delete-line': line 3 gets mark 'removed'.
+> - 'comment': line 3's text becomes "  // console.log(msg)" with mark 'changed'.
+> - 'reformat': lines 1 to 4 get mark 'changed'.
+> - 'rename': every "msg" becomes "message" (lines 2 and 3); those two lines get mark 'changed'.
+> - 'move-up': lines 3 and 4 swap; "  player.cheer()" (now index 3) has mark 'changed' and the caret.
+> - 'move-down': lines 3 and 4 swap; "  console.log(msg)" (now index 4) has mark 'changed' and the caret.
+> - 'undo': line 3 gets mark 'changed'; status 'Undone'.
+> - 'select-more': lines 1 to 4 get mark 'selected'.
+> - 'select-less': line 3 gets mark 'selected'.
+> - 'multi-caret': lines 2 and 3 get mark 'selected' and caret true.
+> - 'complete': popup { title: label, items: ['log', 'warn', 'error'] }.
+> - 'jump': the caret moves to line 2, which gets mark 'current'.
+> - 'extract': a new line "  const greeting = 'gg '" with mark 'added' is inserted before line 2; the old line 2 (now index 3) becomes "  const msg = greeting + name" with mark 'changed'. Seven lines; the caret stays on the console.log line.
+> - 'breakpoint': line 3 gets breakpoint true.
+> - 'run': status 'Running greet()'.
+> - 'debug': line 3 gets breakpoint true and mark 'current'; status 'Paused at line 4'.
+> - 'step': the caret moves to line 4, which gets mark 'current'; status 'Paused at line 5'.
+> - 'popup': popup { title: label, items: ['greet', 'player', 'name'] }.
+> - 'bulb': popup { title: label, items: ['msg: string'] }.
+> - 'terminal': status 'Terminal: $'.
+> - 'project': sidebar true.
+> - anything else: the same as baseFrame().
+>
+> Every call returns new objects: changing a returned frame must not change BASE_LINES or a later result.
+>
+> Tests: one test per row above checking the exact lines (text, mark, breakpoint, caret), popup, status and sidebar; baseFrame(); an unknown effect; that results are independent copies; that exactly one line has the caret in every effect except 'multi-caret' (two); and that every effect name used in src/decks/ide.generated.ts (read the `effect` values from IDE_DECK.mac and IDE_DECK.win) gives a frame that differs from baseFrame().
+>
+> Follow .junie/AGENTS.md. Do not change any other file. Finish only when 'pnpm test' and 'pnpm typecheck' both pass (if typecheck fails only in a file you did not touch, say so and stop). Do not commit.
