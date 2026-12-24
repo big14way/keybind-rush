@@ -1,0 +1,290 @@
+{
+  "what": "The built game played at real speed with real key events, in fullscreen from its own Fullscreen button",
+  "system": "windows",
+  "os": "Windows-2025Server-10.0.26100-SP0",
+  "machine": "GitHub-hosted runner",
+  "browser": "Google Chrome",
+  "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+  "date": "2026-12-24",
+  "minutesAskedFor": 30.0,
+  "minutesRun": 30.0,
+  "incident": null,
+  "counts": {
+    "rounds": 25,
+    "drills": 7,
+    "walkedAway": 4,
+    "demosSeen": 4,
+    "answers": 775,
+    "quick": 444,
+    "afterHint": 331,
+    "wrongKeys": 27,
+    "leftToTimeOut": 24,
+    "namesEntered": 26
+  },
+  "roundsEndedBy": {
+    "time": 22,
+    "lives": 3
+  },
+  "totalsFromTheGame": {
+    "score": 56485,
+    "hits": 431,
+    "hinted": 319,
+    "skipped": 20,
+    "wrong": 27
+  },
+  "answersTheGameDidNotTake": {},
+  "heapMbFirstTenth": 1.2,
+  "heapMbLastTenth": 1.5,
+  "heapMbMax": 1.9,
+  "nodesMax": 161,
+  "final": {
+    "heapMb": 1.6,
+    "nodes": 161,
+    "errors": 0,
+    "storedScores": 25
+  },
+  "samples": [
+    {
+      "minute": 0,
+      "rounds": 0,
+      "heapMb": 1.1,
+      "nodes": 28,
+      "errors": 0,
+      "storedScores": 0
+    },
+    {
+      "minute": 1,
+      "rounds": 0,
+      "heapMb": 1.2,
+      "nodes": 156,
+      "errors": 0,
+      "storedScores": 0
+    },
+    {
+      "minute": 2,
+      "rounds": 1,
+      "heapMb": 1.4,
+      "nodes": 154,
+      "errors": 0,
+      "storedScores": 1
+    },
+    {
+      "minute": 3,
+      "rounds": 2,
+      "heapMb": 1.4,
+      "nodes": 161,
+      "errors": 0,
+      "storedScores": 2
+    },
+    {
+      "minute": 4,
+      "rounds": 3,
+      "heapMb": 1.6,
+      "nodes": 26,
+      "errors": 0,
+      "storedScores": 3
+    },
+    {
+      "minute": 5,
+      "rounds": 3,
+      "heapMb": 1.4,
+      "nodes": 157,
+      "errors": 0,
+      "storedScores": 3
+    },
+    {
+      "minute": 6,
+      "rounds": 4,
+      "heapMb": 1.4,
+      "nodes": 159,
+      "errors": 0,
+      "storedScores": 4
+    },
+    {
+      "minute": 7,
+      "rounds": 5,
+      "heapMb": 1.4,
+      "nodes": 156,
+      "errors": 0,
+      "storedScores": 5
+    },
+    {
+      "minute": 8,
+      "rounds": 6,
+      "heapMb": 1.3,
+      "nodes": 156,
+      "errors": 0,
+      "storedScores": 6
+    },
+    {
+      "minute": 9,
+      "rounds": 7,
+      "heapMb": 1.5,
+      "nodes": 152,
+      "errors": 0,
+      "storedScores": 7
+    },
+    {
+      "minute": 10,
+      "rounds": 8,
+      "heapMb": 1.6,
+      "nodes": 148,
+      "errors": 0,
+      "storedScores": 8
+    },
+    {
+      "minute": 11,
+      "rounds": 9,
+      "heapMb": 1.5,
+      "nodes": 109,
+      "errors": 0,
+      "storedScores": 8
+    },
+    {
+      "minute": 12,
+      "rounds": 9,
+      "heapMb": 1.4,
+      "nodes": 156,
+      "errors": 0,
+      "storedScores": 9
+    },
+    {
+      "minute": 13,
+      "rounds": 10,
+      "heapMb": 1.4,
+      "nodes": 154,
+      "errors": 0,
+      "storedScores": 10
+    },
+    {
+      "minute": 14,
+      "rounds": 11,
+      "heapMb": 1.4,
+      "nodes": 153,
+      "errors": 0,
+      "storedScores": 11
+    },
+    {
+      "minute": 15,
+      "rounds": 12,
+      "heapMb": 1.6,
+      "nodes": 152,
+      "errors": 0,
+      "storedScores": 12
+    },
+    {
+      "minute": 16,
+      "rounds": 13,
+      "heapMb": 1.4,
+      "nodes": 159,
+      "errors": 0,
+      "storedScores": 13
+    },
+    {
+      "minute": 17,
+      "rounds": 14,
+      "heapMb": 1.5,
+      "nodes": 155,
+      "errors": 0,
+      "storedScores": 14
+    },
+    {
+      "minute": 18,
+      "rounds": 15,
+      "heapMb": 1.5,
+      "nodes": 161,
+      "errors": 0,
+      "storedScores": 15
+    },
+    {
+      "minute": 19,
+      "rounds": 16,
+      "heapMb": 1.5,
+      "nodes": 155,
+      "errors": 0,
+      "storedScores": 16
+    },
+    {
+      "minute": 20,
+      "rounds": 17,
+      "heapMb": 1.7,
+      "nodes": 107,
+      "errors": 0,
+      "storedScores": 17
+    },
+    {
+      "minute": 21,
+      "rounds": 17,
+      "heapMb": 1.5,
+      "nodes": 154,
+      "errors": 0,
+      "storedScores": 17
+    },
+    {
+      "minute": 22,
+      "rounds": 18,
+      "heapMb": 1.5,
+      "nodes": 154,
+      "errors": 0,
+      "storedScores": 18
+    },
+    {
+      "minute": 23,
+      "rounds": 19,
+      "heapMb": 1.4,
+      "nodes": 156,
+      "errors": 0,
+      "storedScores": 19
+    },
+    {
+      "minute": 24,
+      "rounds": 20,
+      "heapMb": 1.5,
+      "nodes": 156,
+      "errors": 0,
+      "storedScores": 20
+    },
+    {
+      "minute": 25,
+      "rounds": 21,
+      "heapMb": 1.4,
+      "nodes": 154,
+      "errors": 0,
+      "storedScores": 21
+    },
+    {
+      "minute": 26,
+      "rounds": 22,
+      "heapMb": 1.9,
+      "nodes": 107,
+      "errors": 0,
+      "storedScores": 22
+    },
+    {
+      "minute": 27,
+      "rounds": 22,
+      "heapMb": 1.6,
+      "nodes": 156,
+      "errors": 0,
+      "storedScores": 22
+    },
+    {
+      "minute": 28,
+      "rounds": 23,
+      "heapMb": 1.4,
+      "nodes": 154,
+      "errors": 0,
+      "storedScores": 23
+    },
+    {
+      "minute": 29,
+      "rounds": 24,
+      "heapMb": 1.5,
+      "nodes": 152,
+      "errors": 0,
+      "storedScores": 24
+    }
+  ],
+  "method": "tools/delivery/endure.py; keys sent by Windows (SendInput)",
+  "run": "github.com/big14way/keybind-rush/actions/runs/51598510861"
+}

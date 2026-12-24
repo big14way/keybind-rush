@@ -1,0 +1,1010 @@
+{
+  "what": "The built game played at real speed with real key events, in fullscreen from its own Fullscreen button",
+  "system": "linux",
+  "os": "Linux-7.0.0-1024-azure-x86_64-with-glibc2.43",
+  "machine": "GitHub-hosted runner",
+  "browser": "Google Chrome",
+  "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+  "date": "2026-12-24",
+  "minutesAskedFor": 120.0,
+  "minutesRun": 120.0,
+  "incident": null,
+  "counts": {
+    "rounds": 103,
+    "drills": 27,
+    "walkedAway": 12,
+    "demosSeen": 12,
+    "answers": 3219,
+    "quick": 1846,
+    "afterHint": 1373,
+    "wrongKeys": 139,
+    "leftToTimeOut": 102,
+    "namesEntered": 106
+  },
+  "roundsEndedBy": {
+    "time": 89,
+    "lives": 14
+  },
+  "totalsFromTheGame": {
+    "score": 240442,
+    "hits": 1799,
+    "hinted": 1333,
+    "skipped": 87,
+    "wrong": 133
+  },
+  "answersTheGameDidNotTake": {},
+  "heapMbFirstTenth": 1.4,
+  "heapMbLastTenth": 1.6,
+  "heapMbMax": 2.2,
+  "nodesMax": 161,
+  "final": {
+    "heapMb": 1.7,
+    "nodes": 161,
+    "errors": 0,
+    "storedScores": 103
+  },
+  "samples": [
+    {
+      "minute": 0,
+      "rounds": 0,
+      "heapMb": 1.1,
+      "nodes": 28,
+      "errors": 0,
+      "storedScores": 0
+    },
+    {
+      "minute": 1,
+      "rounds": 0,
+      "heapMb": 1.3,
+      "nodes": 156,
+      "errors": 0,
+      "storedScores": 0
+    },
+    {
+      "minute": 2,
+      "rounds": 1,
+      "heapMb": 1.2,
+      "nodes": 154,
+      "errors": 0,
+      "storedScores": 1
+    },
+    {
+      "minute": 3,
+      "rounds": 2,
+      "heapMb": 1.3,
+      "nodes": 159,
+      "errors": 0,
+      "storedScores": 2
+    },
+    {
+      "minute": 4,
+      "rounds": 3,
+      "heapMb": 1.5,
+      "nodes": 26,
+      "errors": 0,
+      "storedScores": 3
+    },
+    {
+      "minute": 5,
+      "rounds": 3,
+      "heapMb": 1.5,
+      "nodes": 155,
+      "errors": 0,
+      "storedScores": 3
+    },
+    {
+      "minute": 6,
+      "rounds": 4,
+      "heapMb": 1.5,
+      "nodes": 159,
+      "errors": 0,
+      "storedScores": 4
+    },
+    {
+      "minute": 7,
+      "rounds": 5,
+      "heapMb": 1.4,
+      "nodes": 156,
+      "errors": 0,
+      "storedScores": 5
+    },
+    {
+      "minute": 8,
+      "rounds": 7,
+      "heapMb": 1.9,
+      "nodes": 148,
+      "errors": 0,
+      "storedScores": 7
+    },
+    {
+      "minute": 9,
+      "rounds": 8,
+      "heapMb": 1.6,
+      "nodes": 107,
+      "errors": 0,
+      "storedScores": 7
+    },
+    {
+      "minute": 10,
+      "rounds": 8,
+      "heapMb": 1.5,
+      "nodes": 150,
+      "errors": 0,
+      "storedScores": 8
+    },
+    {
+      "minute": 11,
+      "rounds": 9,
+      "heapMb": 1.4,
+      "nodes": 159,
+      "errors": 0,
+      "storedScores": 9
+    },
+    {
+      "minute": 12,
+      "rounds": 10,
+      "heapMb": 1.4,
+      "nodes": 159,
+      "errors": 0,
+      "storedScores": 10
+    },
+    {
+      "minute": 13,
+      "rounds": 11,
+      "heapMb": 1.4,
+      "nodes": 154,
+      "errors": 0,
+      "storedScores": 11
+    },
+    {
+      "minute": 14,
+      "rounds": 12,
+      "heapMb": 1.6,
+      "nodes": 159,
+      "errors": 0,
+      "storedScores": 12
+    },
+    {
+      "minute": 15,
+      "rounds": 13,
+      "heapMb": 1.6,
+      "nodes": 159,
+      "errors": 0,
+      "storedScores": 13
+    },
+    {
+      "minute": 16,
+      "rounds": 14,
+      "heapMb": 1.6,
+      "nodes": 154,
+      "errors": 0,
+      "storedScores": 14
+    },
+    {
+      "minute": 17,
+      "rounds": 15,
+      "heapMb": 1.6,
+      "nodes": 155,
+      "errors": 0,
+      "storedScores": 15
+    },
+    {
+      "minute": 18,
+      "rounds": 16,
+      "heapMb": 1.5,
+      "nodes": 90,
+      "errors": 0,
+      "storedScores": 16
+    },
+    {
+      "minute": 19,
+      "rounds": 16,
+      "heapMb": 1.4,
+      "nodes": 159,
+      "errors": 0,
+      "storedScores": 16
+    },
+    {
+      "minute": 20,
+      "rounds": 17,
+      "heapMb": 1.4,
+      "nodes": 159,
+      "errors": 0,
+      "storedScores": 17
+    },
+    {
+      "minute": 21,
+      "rounds": 18,
+      "heapMb": 1.5,
+      "nodes": 159,
+      "errors": 0,
+      "storedScores": 18
+    },
+    {
+      "minute": 22,
+      "rounds": 19,
+      "heapMb": 1.4,
+      "nodes": 151,
+      "errors": 0,
+      "storedScores": 19
+    },
+    {
+      "minute": 23,
+      "rounds": 20,
+      "heapMb": 1.4,
+      "nodes": 153,
+      "errors": 0,
+      "storedScores": 20
+    },
+    {
+      "minute": 24,
+      "rounds": 21,
+      "heapMb": 1.4,
+      "nodes": 152,
+      "errors": 0,
+      "storedScores": 21
+    },
+    {
+      "minute": 25,
+      "rounds": 22,
+      "heapMb": 1.5,
+      "nodes": 154,
+      "errors": 0,
+      "storedScores": 22
+    },
+    {
+      "minute": 26,
+      "rounds": 23,
+      "heapMb": 1.4,
+      "nodes": 159,
+      "errors": 0,
+      "storedScores": 23
+    },
+    {
+      "minute": 27,
+      "rounds": 24,
+      "heapMb": 1.6,
+      "nodes": 155,
+      "errors": 0,
+      "storedScores": 24
+    },
+    {
+      "minute": 28,
+      "rounds": 25,
+      "heapMb": 1.4,
+      "nodes": 150,
+      "errors": 0,
+      "storedScores": 25
+    },
+    {
+      "minute": 29,
+      "rounds": 26,
+      "heapMb": 1.4,
+      "nodes": 157,
+      "errors": 0,
+      "storedScores": 26
+    },
+    {
+      "minute": 30,
+      "rounds": 27,
+      "heapMb": 1.6,
+      "nodes": 159,
+      "errors": 0,
+      "storedScores": 27
+    },
+    {
+      "minute": 31,
+      "rounds": 28,
+      "heapMb": 1.7,
+      "nodes": 146,
+      "errors": 0,
+      "storedScores": 28
+    },
+    {
+      "minute": 32,
+      "rounds": 28,
+      "heapMb": 1.6,
+      "nodes": 154,
+      "errors": 0,
+      "storedScores": 28
+    },
+    {
+      "minute": 33,
+      "rounds": 29,
+      "heapMb": 1.5,
+      "nodes": 159,
+      "errors": 0,
+      "storedScores": 29
+    },
+    {
+      "minute": 34,
+      "rounds": 30,
+      "heapMb": 1.8,
+      "nodes": 138,
+      "errors": 0,
+      "storedScores": 30
+    },
+    {
+      "minute": 35,
+      "rounds": 31,
+      "heapMb": 1.9,
+      "nodes": 144,
+      "errors": 0,
+      "storedScores": 31
+    },
+    {
+      "minute": 36,
+      "rounds": 31,
+      "heapMb": 1.7,
+      "nodes": 155,
+      "errors": 0,
+      "storedScores": 31
+    },
+    {
+      "minute": 37,
+      "rounds": 32,
+      "heapMb": 1.6,
+      "nodes": 152,
+      "errors": 0,
+      "storedScores": 32
+    },
+    {
+      "minute": 38,
+      "rounds": 33,
+      "heapMb": 1.6,
+      "nodes": 154,
+      "errors": 0,
+      "storedScores": 33
+    },
+    {
+      "minute": 39,
+      "rounds": 34,
+      "heapMb": 1.6,
+      "nodes": 153,
+      "errors": 0,
+      "storedScores": 34
+    },
+    {
+      "minute": 40,
+      "rounds": 35,
+      "heapMb": 1.6,
+      "nodes": 153,
+      "errors": 0,
+      "storedScores": 35
+    },
+    {
+      "minute": 41,
+      "rounds": 36,
+      "heapMb": 1.7,
+      "nodes": 153,
+      "errors": 0,
+      "storedScores": 36
+    },
+    {
+      "minute": 42,
+      "rounds": 37,
+      "heapMb": 1.6,
+      "nodes": 159,
+      "errors": 0,
+      "storedScores": 37
+    },
+    {
+      "minute": 43,
+      "rounds": 38,
+      "heapMb": 1.8,
+      "nodes": 109,
+      "errors": 0,
+      "storedScores": 38
+    },
+    {
+      "minute": 44,
+      "rounds": 38,
+      "heapMb": 1.5,
+      "nodes": 156,
+      "errors": 0,
+      "storedScores": 38
+    },
+    {
+      "minute": 45,
+      "rounds": 39,
+      "heapMb": 1.6,
+      "nodes": 154,
+      "errors": 0,
+      "storedScores": 39
+    },
+    {
+      "minute": 46,
+      "rounds": 40,
+      "heapMb": 1.6,
+      "nodes": 156,
+      "errors": 0,
+      "storedScores": 40
+    },
+    {
+      "minute": 47,
+      "rounds": 41,
+      "heapMb": 1.6,
+      "nodes": 155,
+      "errors": 0,
+      "storedScores": 41
+    },
+    {
+      "minute": 48,
+      "rounds": 42,
+      "heapMb": 1.7,
+      "nodes": 159,
+      "errors": 0,
+      "storedScores": 42
+    },
+    {
+      "minute": 49,
+      "rounds": 43,
+      "heapMb": 1.6,
+      "nodes": 152,
+      "errors": 0,
+      "storedScores": 43
+    },
+    {
+      "minute": 50,
+      "rounds": 44,
+      "heapMb": 1.6,
+      "nodes": 156,
+      "errors": 0,
+      "storedScores": 44
+    },
+    {
+      "minute": 51,
+      "rounds": 45,
+      "heapMb": 1.9,
+      "nodes": 101,
+      "errors": 0,
+      "storedScores": 45
+    },
+    {
+      "minute": 52,
+      "rounds": 45,
+      "heapMb": 1.6,
+      "nodes": 154,
+      "errors": 0,
+      "storedScores": 45
+    },
+    {
+      "minute": 53,
+      "rounds": 46,
+      "heapMb": 1.4,
+      "nodes": 28,
+      "errors": 0,
+      "storedScores": 46
+    },
+    {
+      "minute": 54,
+      "rounds": 47,
+      "heapMb": 1.5,
+      "nodes": 156,
+      "errors": 0,
+      "storedScores": 47
+    },
+    {
+      "minute": 55,
+      "rounds": 48,
+      "heapMb": 1.6,
+      "nodes": 154,
+      "errors": 0,
+      "storedScores": 48
+    },
+    {
+      "minute": 56,
+      "rounds": 49,
+      "heapMb": 1.5,
+      "nodes": 157,
+      "errors": 0,
+      "storedScores": 49
+    },
+    {
+      "minute": 57,
+      "rounds": 50,
+      "heapMb": 1.7,
+      "nodes": 154,
+      "errors": 0,
+      "storedScores": 50
+    },
+    {
+      "minute": 58,
+      "rounds": 51,
+      "heapMb": 1.9,
+      "nodes": 148,
+      "errors": 0,
+      "storedScores": 51
+    },
+    {
+      "minute": 59,
+      "rounds": 51,
+      "heapMb": 1.7,
+      "nodes": 152,
+      "errors": 0,
+      "storedScores": 51
+    },
+    {
+      "minute": 60,
+      "rounds": 52,
+      "heapMb": 1.7,
+      "nodes": 154,
+      "errors": 0,
+      "storedScores": 52
+    },
+    {
+      "minute": 61,
+      "rounds": 54,
+      "heapMb": 1.6,
+      "nodes": 148,
+      "errors": 0,
+      "storedScores": 54
+    },
+    {
+      "minute": 62,
+      "rounds": 55,
+      "heapMb": 1.7,
+      "nodes": 105,
+      "errors": 0,
+      "storedScores": 54
+    },
+    {
+      "minute": 63,
+      "rounds": 55,
+      "heapMb": 1.7,
+      "nodes": 159,
+      "errors": 0,
+      "storedScores": 55
+    },
+    {
+      "minute": 64,
+      "rounds": 56,
+      "heapMb": 1.4,
+      "nodes": 152,
+      "errors": 0,
+      "storedScores": 56
+    },
+    {
+      "minute": 65,
+      "rounds": 57,
+      "heapMb": 1.7,
+      "nodes": 153,
+      "errors": 0,
+      "storedScores": 57
+    },
+    {
+      "minute": 66,
+      "rounds": 58,
+      "heapMb": 2.2,
+      "nodes": 57,
+      "errors": 0,
+      "storedScores": 58
+    },
+    {
+      "minute": 67,
+      "rounds": 58,
+      "heapMb": 1.6,
+      "nodes": 155,
+      "errors": 0,
+      "storedScores": 58
+    },
+    {
+      "minute": 68,
+      "rounds": 59,
+      "heapMb": 1.7,
+      "nodes": 152,
+      "errors": 0,
+      "storedScores": 59
+    },
+    {
+      "minute": 69,
+      "rounds": 60,
+      "heapMb": 1.7,
+      "nodes": 156,
+      "errors": 0,
+      "storedScores": 60
+    },
+    {
+      "minute": 70,
+      "rounds": 61,
+      "heapMb": 1.7,
+      "nodes": 152,
+      "errors": 0,
+      "storedScores": 61
+    },
+    {
+      "minute": 71,
+      "rounds": 62,
+      "heapMb": 1.7,
+      "nodes": 154,
+      "errors": 0,
+      "storedScores": 62
+    },
+    {
+      "minute": 72,
+      "rounds": 63,
+      "heapMb": 1.5,
+      "nodes": 154,
+      "errors": 0,
+      "storedScores": 63
+    },
+    {
+      "minute": 73,
+      "rounds": 64,
+      "heapMb": 1.5,
+      "nodes": 153,
+      "errors": 0,
+      "storedScores": 64
+    },
+    {
+      "minute": 74,
+      "rounds": 65,
+      "heapMb": 1.7,
+      "nodes": 157,
+      "errors": 0,
+      "storedScores": 65
+    },
+    {
+      "minute": 75,
+      "rounds": 66,
+      "heapMb": 1.7,
+      "nodes": 153,
+      "errors": 0,
+      "storedScores": 66
+    },
+    {
+      "minute": 76,
+      "rounds": 67,
+      "heapMb": 1.7,
+      "nodes": 155,
+      "errors": 0,
+      "storedScores": 67
+    },
+    {
+      "minute": 77,
+      "rounds": 68,
+      "heapMb": 1.5,
+      "nodes": 156,
+      "errors": 0,
+      "storedScores": 68
+    },
+    {
+      "minute": 78,
+      "rounds": 69,
+      "heapMb": 1.5,
+      "nodes": 157,
+      "errors": 0,
+      "storedScores": 69
+    },
+    {
+      "minute": 79,
+      "rounds": 70,
+      "heapMb": 1.6,
+      "nodes": 159,
+      "errors": 0,
+      "storedScores": 70
+    },
+    {
+      "minute": 80,
+      "rounds": 71,
+      "heapMb": 1.7,
+      "nodes": 105,
+      "errors": 0,
+      "storedScores": 71
+    },
+    {
+      "minute": 81,
+      "rounds": 71,
+      "heapMb": 1.5,
+      "nodes": 156,
+      "errors": 0,
+      "storedScores": 71
+    },
+    {
+      "minute": 82,
+      "rounds": 72,
+      "heapMb": 1.7,
+      "nodes": 152,
+      "errors": 0,
+      "storedScores": 72
+    },
+    {
+      "minute": 83,
+      "rounds": 73,
+      "heapMb": 1.6,
+      "nodes": 155,
+      "errors": 0,
+      "storedScores": 73
+    },
+    {
+      "minute": 84,
+      "rounds": 74,
+      "heapMb": 1.6,
+      "nodes": 159,
+      "errors": 0,
+      "storedScores": 74
+    },
+    {
+      "minute": 85,
+      "rounds": 75,
+      "heapMb": 1.7,
+      "nodes": 159,
+      "errors": 0,
+      "storedScores": 75
+    },
+    {
+      "minute": 86,
+      "rounds": 76,
+      "heapMb": 1.5,
+      "nodes": 154,
+      "errors": 0,
+      "storedScores": 76
+    },
+    {
+      "minute": 87,
+      "rounds": 77,
+      "heapMb": 1.7,
+      "nodes": 152,
+      "errors": 0,
+      "storedScores": 77
+    },
+    {
+      "minute": 88,
+      "rounds": 78,
+      "heapMb": 1.9,
+      "nodes": 142,
+      "errors": 0,
+      "storedScores": 78
+    },
+    {
+      "minute": 89,
+      "rounds": 78,
+      "heapMb": 1.6,
+      "nodes": 155,
+      "errors": 0,
+      "storedScores": 78
+    },
+    {
+      "minute": 90,
+      "rounds": 79,
+      "heapMb": 1.5,
+      "nodes": 159,
+      "errors": 0,
+      "storedScores": 79
+    },
+    {
+      "minute": 91,
+      "rounds": 80,
+      "heapMb": 1.6,
+      "nodes": 159,
+      "errors": 0,
+      "storedScores": 80
+    },
+    {
+      "minute": 92,
+      "rounds": 81,
+      "heapMb": 1.7,
+      "nodes": 152,
+      "errors": 0,
+      "storedScores": 81
+    },
+    {
+      "minute": 93,
+      "rounds": 82,
+      "heapMb": 1.5,
+      "nodes": 154,
+      "errors": 0,
+      "storedScores": 82
+    },
+    {
+      "minute": 94,
+      "rounds": 83,
+      "heapMb": 1.6,
+      "nodes": 152,
+      "errors": 0,
+      "storedScores": 83
+    },
+    {
+      "minute": 95,
+      "rounds": 84,
+      "heapMb": 2.0,
+      "nodes": 107,
+      "errors": 0,
+      "storedScores": 84
+    },
+    {
+      "minute": 96,
+      "rounds": 84,
+      "heapMb": 1.6,
+      "nodes": 153,
+      "errors": 0,
+      "storedScores": 84
+    },
+    {
+      "minute": 97,
+      "rounds": 85,
+      "heapMb": 1.5,
+      "nodes": 152,
+      "errors": 0,
+      "storedScores": 85
+    },
+    {
+      "minute": 98,
+      "rounds": 86,
+      "heapMb": 1.5,
+      "nodes": 153,
+      "errors": 0,
+      "storedScores": 86
+    },
+    {
+      "minute": 99,
+      "rounds": 87,
+      "heapMb": 1.7,
+      "nodes": 152,
+      "errors": 0,
+      "storedScores": 87
+    },
+    {
+      "minute": 100,
+      "rounds": 88,
+      "heapMb": 1.7,
+      "nodes": 156,
+      "errors": 0,
+      "storedScores": 88
+    },
+    {
+      "minute": 101,
+      "rounds": 89,
+      "heapMb": 1.4,
+      "nodes": 155,
+      "errors": 0,
+      "storedScores": 89
+    },
+    {
+      "minute": 102,
+      "rounds": 90,
+      "heapMb": 1.7,
+      "nodes": 159,
+      "errors": 0,
+      "storedScores": 90
+    },
+    {
+      "minute": 103,
+      "rounds": 91,
+      "heapMb": 1.9,
+      "nodes": 105,
+      "errors": 0,
+      "storedScores": 91
+    },
+    {
+      "minute": 104,
+      "rounds": 91,
+      "heapMb": 1.4,
+      "nodes": 155,
+      "errors": 0,
+      "storedScores": 91
+    },
+    {
+      "minute": 105,
+      "rounds": 92,
+      "heapMb": 1.8,
+      "nodes": 111,
+      "errors": 0,
+      "storedScores": 92
+    },
+    {
+      "minute": 106,
+      "rounds": 92,
+      "heapMb": 1.5,
+      "nodes": 159,
+      "errors": 0,
+      "storedScores": 92
+    },
+    {
+      "minute": 107,
+      "rounds": 93,
+      "heapMb": 1.7,
+      "nodes": 153,
+      "errors": 0,
+      "storedScores": 93
+    },
+    {
+      "minute": 108,
+      "rounds": 94,
+      "heapMb": 1.5,
+      "nodes": 154,
+      "errors": 0,
+      "storedScores": 94
+    },
+    {
+      "minute": 109,
+      "rounds": 95,
+      "heapMb": 1.4,
+      "nodes": 152,
+      "errors": 0,
+      "storedScores": 95
+    },
+    {
+      "minute": 110,
+      "rounds": 96,
+      "heapMb": 1.8,
+      "nodes": 103,
+      "errors": 0,
+      "storedScores": 96
+    },
+    {
+      "minute": 111,
+      "rounds": 96,
+      "heapMb": 1.6,
+      "nodes": 154,
+      "errors": 0,
+      "storedScores": 96
+    },
+    {
+      "minute": 112,
+      "rounds": 97,
+      "heapMb": 1.7,
+      "nodes": 161,
+      "errors": 0,
+      "storedScores": 97
+    },
+    {
+      "minute": 113,
+      "rounds": 98,
+      "heapMb": 1.6,
+      "nodes": 157,
+      "errors": 0,
+      "storedScores": 98
+    },
+    {
+      "minute": 114,
+      "rounds": 99,
+      "heapMb": 1.5,
+      "nodes": 154,
+      "errors": 0,
+      "storedScores": 99
+    },
+    {
+      "minute": 115,
+      "rounds": 100,
+      "heapMb": 1.8,
+      "nodes": 26,
+      "errors": 0,
+      "storedScores": 100
+    },
+    {
+      "minute": 116,
+      "rounds": 100,
+      "heapMb": 1.6,
+      "nodes": 159,
+      "errors": 0,
+      "storedScores": 100
+    },
+    {
+      "minute": 117,
+      "rounds": 101,
+      "heapMb": 1.6,
+      "nodes": 157,
+      "errors": 0,
+      "storedScores": 101
+    },
+    {
+      "minute": 118,
+      "rounds": 102,
+      "heapMb": 1.5,
+      "nodes": 103,
+      "errors": 0,
+      "storedScores": 102
+    },
+    {
+      "minute": 119,
+      "rounds": 102,
+      "heapMb": 1.6,
+      "nodes": 154,
+      "errors": 0,
+      "storedScores": 102
+    }
+  ],
+  "method": "tools/delivery/endure.py; keys sent by X11 (xdotool) on a virtual display",
+  "run": "github.com/big14way/keybind-rush/actions/runs/51598495483"
+}
