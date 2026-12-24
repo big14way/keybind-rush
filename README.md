@@ -170,6 +170,9 @@ shortcuts, `?nav=1` if the keyboard has Delete/Home/End keys, `?mute=1`, `?drill
   in `docs/junie-tasks.md`, and each has its own commit. Junie reads its rules from `.junie/AGENTS.md`.
 - The rest of the code so far was written with Claude Code.
 
+How the two agents and the IDE were used together, and where that went wrong, is in
+[`docs/workflow-story.md`](docs/workflow-story.md).
+
 ## Licence
 
 MIT for this project's own code. The keymap files in `vendor/jetbrains-keymaps` are JetBrains' and stay
