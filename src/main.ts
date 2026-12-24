@@ -17,7 +17,7 @@ import { NAME_LIMIT, safeName } from './callsign.ts';
 import { startLine, targetLine, targetOf, withTarget } from './target.ts';
 import { clear, el } from './ui/dom.ts';
 import { createEditor, type MiniEditor } from './ui/editor.ts';
-import { askBrowser, deckCode, keyFor, keyLayout, notePress, onLayoutChange } from './keys.ts';
+import { askableNow, askBrowser, deckCode, keyFor, keyLayout, notePress, onLayoutChange } from './keys.ts';
 import { createKeyboard, type OnScreenKeyboard } from './ui/keyboard.ts';
 import { type Keycap, keycaps } from './ui/labels.ts';
 import { qrSvg } from './ui/qr.ts';
@@ -577,6 +577,8 @@ function showPlay(demo = false, drilled: Drill | null = null): void {
         seed: (demo ? null : settings.seed) ?? (Math.random() * 2 ** 31) | 0,
         // Every round opens on two-key shortcuts; the three-key ones come once the player is going.
         warmUp: WARM_UP,
+        // A shortcut on a punctuation key waits until this keyboard's layout is known.
+        askable: (entry) => askableNow(entry.keys),
         // A visitor's first prompt comes with its answer lit: that is the whole tutorial.
         teachFirst: !demo && !soak,
       });

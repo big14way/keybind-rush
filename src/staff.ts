@@ -3,7 +3,7 @@
 
 import { DECKS } from './decks/index.ts';
 import { typable } from './engine/layout.ts';
-import { askBrowser, deckCode, keyLayout, layoutLabel, notePress } from './keys.ts';
+import { askBrowser, deckCode, keyLayout, layoutCertain, layoutLabel, notePress } from './keys.ts';
 import { attemptMatches, InputReader } from './engine/input.ts';
 import type { DeckEntry, Platform } from './engine/types.ts';
 import { openLiveLink } from './live.ts';
@@ -302,7 +302,10 @@ function entriesToCheck(): DeckEntry[] {
 /** What the page knows about this machine's keyboard layout, for staff. */
 function layoutLine(): string {
   const label = layoutLabel();
-  if (label === 'US') return 'Keyboard layout: US, as far as the keys pressed on this machine show.';
+  if (!layoutCertain()) {
+    return 'Keyboard layout: not known yet. Shortcuts on punctuation keys wait until a few letters have been pressed on this machine; a round or this check does it.';
+  }
+  if (label === 'US') return 'Keyboard layout: US.';
   const leftOut = entriesOnThisKeymap().length - entriesToCheck().length;
   return (
     `Keyboard layout: ${label === 'other' ? 'not US' : label}. Answers go by the letter printed on each key.` +
