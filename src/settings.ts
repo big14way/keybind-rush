@@ -23,6 +23,8 @@ export interface BoothSettings {
   targetName: string;
   /** Score visitors are challenged to beat; 0 means no target. */
   targetScore: number;
+  /** Extra words staff do not want in a callsign. */
+  bannedNames: string[];
   /** Where the QR code on the result screen leads, for example a sign-up page. Empty for no code. */
   signupUrl: string;
   /** The words next to that QR code. */
@@ -49,6 +51,7 @@ export const DEFAULT_SETTINGS: BoothSettings = {
   drill: true,
   targetName: '',
   targetScore: 0,
+  bannedNames: [],
   signupUrl: '',
   signupLabel: 'Scan to sign up',
   publicUrl: '',
@@ -62,6 +65,7 @@ export const LIMITS = {
   signupLabel: 40,
   targetName: 12,
   targetScore: [0, 99999],
+  bannedNames: 50,
 } as const;
 
 const KEY = 'keybind-rush.settings.v1';
@@ -103,11 +107,27 @@ export function cleanSettings(input: unknown): BoothSettings {
     drill: flag(raw.drill, d.drill),
     targetName: text(raw.targetName, LIMITS.targetName, d.targetName),
     targetScore: clamp(raw.targetScore, LIMITS.targetScore, d.targetScore),
+    bannedNames: cleanBannedNames(raw.bannedNames),
     signupUrl: cleanUrl(raw.signupUrl),
     signupLabel: text(raw.signupLabel, LIMITS.signupLabel, d.signupLabel) || d.signupLabel,
     publicUrl: cleanUrl(raw.publicUrl),
     blocked: Array.isArray(raw.blocked) ? [...new Set(raw.blocked.filter((id): id is string => typeof id === 'string'))] : [],
   };
+}
+
+function cleanBannedNames(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const words: string[] = [];
+  const seen = new Set<string>();
+  for (const item of value) {
+    if (typeof item !== 'string') continue;
+    const word = item.toUpperCase().replace(/[^A-Z]/g, '');
+    if (word.length < 3 || word.length > 12 || seen.has(word)) continue;
+    seen.add(word);
+    words.push(word);
+    if (words.length === LIMITS.bannedNames) break;
+  }
+  return words;
 }
 
 export function loadSettings(storage: Pick<Storage, 'getItem'> = localStorage): BoothSettings {

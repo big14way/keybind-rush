@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cardPageUrl, cleanSettings, cleanUrl, DEFAULT_SETTINGS, loadSettings, saveSettings, withQuery } from '../src/settings.ts';
+import { cardPageUrl, cleanSettings, cleanUrl, DEFAULT_SETTINGS, LIMITS, loadSettings, saveSettings, withQuery } from '../src/settings.ts';
 
 function memoryStorage(initial: Record<string, string> = {}) {
   const data = new Map(Object.entries(initial));
@@ -16,6 +16,7 @@ describe('booth settings', () => {
     expect(cleanSettings('a string')).toEqual(DEFAULT_SETTINGS);
     expect(DEFAULT_SETTINGS.targetName).toBe('');
     expect(DEFAULT_SETTINGS.targetScore).toBe(0);
+    expect(DEFAULT_SETTINGS.bannedNames).toEqual([]);
   });
 
   it('keeps numbers inside their limits', () => {
@@ -54,6 +55,21 @@ describe('booth settings', () => {
     expect(cleanSettings({ blocked: ['Find', 7, 'Find', null, 'Replace'] }).blocked).toEqual(['Find', 'Replace']);
   });
 
+  it('cleans banned names and drops invalid, repeated, short, and long items', () => {
+    expect(cleanSettings({ bannedNames: 'BAD' }).bannedNames).toEqual([]);
+    expect(cleanSettings({ bannedNames: [null, 7, 'fuck', 'A-B!C', 'ab', 'ABCDEFGHIJKLM', 'GOOD', 'GOOD', 'b.a.d'] }).bannedNames)
+      .toEqual(['FUCK', 'ABC', 'GOOD', 'BAD']);
+  });
+
+  it('keeps at most the configured number of distinct banned names in order', () => {
+    const words = Array.from({ length: 60 }, (_, index) =>
+      `WORD${String.fromCharCode(65 + Math.floor(index / 26))}${String.fromCharCode(65 + (index % 26))}`,
+    );
+    const cleaned = cleanSettings({ bannedNames: words }).bannedNames;
+    expect(LIMITS.bannedNames).toBe(50);
+    expect(cleaned).toEqual(words.slice(0, LIMITS.bannedNames));
+  });
+
   it('saves and loads the same settings', () => {
     const storage = memoryStorage();
     const saved = saveSettings({
@@ -63,11 +79,18 @@ describe('booth settings', () => {
       keymap: 'win',
       targetName: 'ZED',
       targetScore: 3200,
+      bannedNames: ['BAD', 'RUDEWORD'],
       blocked: ['Find'],
     }, storage);
     expect(loadSettings(storage)).toEqual(saved);
     expect(saved.keymap).toBe('win');
     expect(saved).toMatchObject({ targetName: 'ZED', targetScore: 3200 });
+    expect(saved.bannedNames).toEqual(['BAD', 'RUDEWORD']);
+  });
+
+  it('keeps banned names from settings without an address override', () => {
+    const settings = { ...DEFAULT_SETTINGS, bannedNames: ['BAD'] };
+    expect(withQuery(settings, new URLSearchParams('bannedNames=OTHER')).bannedNames).toEqual(['BAD']);
   });
 
   it('finds an address for the take-home card that a phone can open', () => {
