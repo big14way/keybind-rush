@@ -145,7 +145,8 @@ def main():
                 time.sleep(0.1)
                 continue
             if current['id'] != prompt['id']:
-                plan = random.choices(['quick', 'hint', 'wrong', 'skip'], [0.5, 0.3, 0.12, 0.08])[0]
+                # Mostly right answers, so most rounds run their full minute and some end on lives.
+                plan = random.choices(['quick', 'hint', 'wrong', 'skip'], [0.55, 0.38, 0.04, 0.03])[0]
                 delay = {'quick': random.uniform(0.3, 0.9), 'hint': random.uniform(2.3, 3.2), 'wrong': 0.5, 'skip': 0}[plan]
                 prompt = {'id': current['id'], 'plan': plan, 'due': now + delay, 'tries': 0}
                 if plan == 'skip':
