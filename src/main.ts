@@ -1,10 +1,11 @@
 import { DECKS } from './decks/index.ts';
-import { InputReader } from './engine/input.ts';
+import { type Attempt, InputReader, sameBinding } from './engine/input.ts';
 import { type PromptRecord, Round, type RoundEvent, type RoundSummary } from './engine/round.ts';
 import type { Binding, DeckEntry, Platform, Reach } from './engine/types.ts';
 import { openLiveLink } from './live.ts';
 import { detectPlatform, playable } from './platform.ts';
 import { encodeCard } from './card-link.ts';
+import { pickChoices } from './choices.ts';
 import { cardPageUrl, loadSettings, withQuery } from './settings.ts';
 import { dayBoard, loadLocks, loadScores, saveScore, type ScoreRow } from './store.ts';
 import { clear, el } from './ui/dom.ts';
@@ -18,6 +19,10 @@ import { createSound } from './ui/sound.ts';
 // ---------------------------------------------------------------------------------------------
 
 const query = new URLSearchParams(location.search);
+// A phone or tablet has no keyboard to press, so answers are tapped. ?touch=1 or 0 forces it.
+const touch = query.has('touch')
+  ? query.get('touch') !== '0'
+  : matchMedia('(hover: none) and (pointer: coarse)').matches;
 const stored = withQuery(loadSettings(), query);
 const platform: Platform =
   stored.keymap === 'auto' ? detectPlatform(navigator.userAgent, navigator.platform) : stored.keymap;
@@ -27,7 +32,7 @@ const settings = {
   // Laptop keyboards, and most Mac keyboards, have no Delete/Home/End block.
   navigationKeys: stored.navigationKeys ?? platform === 'win',
   // On a Mac laptop F1 to F12 need Fn held, so the hint shows an fn keycap.
-  fnHint: platform === 'mac' && stored.fnHint,
+  fnHint: platform === 'mac' && stored.fnHint && !touch,
 };
 const blocked = new Set(settings.blocked);
 
@@ -82,6 +87,8 @@ const NAME_LIMIT = 12;
 type Screen = 'attract' | 'demo' | 'name' | 'countdown' | 'play' | 'result';
 
 const app = document.getElementById('app') as HTMLElement;
+app.classList.toggle('is-touch', touch);
+const VERB = touch ? 'Tap' : 'Press';
 const sound = createSound();
 sound.muted = settings.mute;
 const reader = new InputReader();
@@ -90,6 +97,17 @@ const realLink = openLiveLink();
 const link = soak ? { ...realLink, send: () => undefined } : realLink;
 let lastLiveSent = 0;
 let keyboard: OnScreenKeyboard | null = null;
+
+/** What stands in for the keyboard on a touch screen: four shortcuts to choose from, or a key pad. */
+interface TouchPanel {
+  element: HTMLElement;
+  prompt(entry: DeckEntry): void;
+  /** Light what to tap next; `step` is how far into a combo the player is. */
+  hint(entry: DeckEntry, step: number): void;
+}
+let panel: TouchPanel | null = null;
+let playEntries: DeckEntry[] = [];
+let nameInput: HTMLInputElement | null = null;
 
 let screen: Screen = 'attract';
 let screenSince = clock();
@@ -172,6 +190,8 @@ function show(next: Screen): void {
   sound.muted = settings.mute || next === 'demo' || soak !== null;
   bot = null;
   keyboard = null;
+  panel = null;
+  nameInput = null;
   hud = null;
   window.clearInterval(countdownTimer);
   clear(app);
@@ -231,16 +251,16 @@ function showAttract(): void {
         `${settings.eventName ? `${settings.eventName} · ` : ''}${settings.seconds} seconds · ${count} ${deck.countLabel}`,
       ),
       el('h1', {}, deck.headline[0], el('br'), deck.headline[1]),
-      el('p', { class: 'lede' }, deck.lede),
+      el('p', { class: 'lede' }, touch ? deck.ledeTouch : deck.lede),
       deck.kit.length > 0 ? kitGrid() : null,
-      el('p', { class: 'cta' }, 'Press any key to start'),
+      el('p', { class: 'cta' }, touch ? 'Tap to start' : 'Press any key to start'),
     ),
     el('aside', { class: 'side' }, el('h2', {}, "Today's best"), boardList(best)),
     el(
       'footer',
       { class: 'foot' },
       el('span', {}, deck.kit.length > 0 ? 'Arena deck' : platform === 'mac' ? 'macOS keymap' : 'Windows / Linux keymap'),
-      el('span', { class: 'foot-actions' }, el('a', { class: 'ghost', href: './staff.html' }, 'Staff'), fullscreen),
+      el('span', { class: 'foot-actions' }, el('a', { class: 'ghost', href: './staff.html' }, 'Staff'), touch ? null : fullscreen),
     ),
   );
 }
@@ -248,6 +268,36 @@ function showAttract(): void {
 function showName(): void {
   show('name');
   callsign = '';
+  if (touch) {
+    // A real text field, so the phone's own keyboard comes up when it is tapped.
+    nameInput = el('input', {
+      class: 'name-input',
+      type: 'text',
+      maxlength: String(NAME_LIMIT),
+      placeholder: 'CALLSIGN',
+      autocomplete: 'off',
+      autocapitalize: 'characters',
+      autocorrect: 'off',
+      spellcheck: 'false',
+      enterkeyhint: 'go',
+      'aria-label': 'Your callsign',
+    });
+    nameInput.addEventListener('input', () => (screenSince = clock()));
+    const start = el('button', { class: 'big-button', type: 'button' }, 'Start');
+    start.addEventListener('click', startFromName);
+    app.append(
+      header(),
+      el(
+        'section',
+        { class: 'hero' },
+        el('p', { class: 'eyebrow' }, 'Your callsign'),
+        nameInput,
+        start,
+        el('p', { class: 'lede' }, 'Type a name for the board, or just tap Start for a random one.'),
+      ),
+    );
+    return;
+  }
   const field = el('div', { class: 'name-field', id: 'name-field' }, el('span', { class: 'caret' }));
   app.append(
     header(),
@@ -259,6 +309,15 @@ function showName(): void {
       el('p', { class: 'lede' }, 'Type a name for the board, then press Enter. Or just press Enter for a random one.'),
     ),
   );
+}
+
+function cleanName(value: string): string {
+  return value.toUpperCase().replace(/[^A-Z0-9 _-]/g, '').trim().slice(0, NAME_LIMIT);
+}
+
+function startFromName(): void {
+  callsign = cleanName(nameInput ? nameInput.value : callsign) || randomCallsign();
+  showCountdown();
 }
 
 function renderName(): void {
@@ -325,7 +384,9 @@ function comboChips(codes: readonly string[], done: number): HTMLElement {
 
 function showPlay(demo = false): void {
   show(demo ? 'demo' : 'play');
-  keyboard = createKeyboard(platform);
+  keyboard = touch ? NO_KEYBOARD : createKeyboard(platform);
+  playEntries = entriesForThisMachine();
+  panel = touch ? createTouchPanel() : null;
   const timeFill = el('span', { class: 'time-fill' });
   hud = {
     timeFill,
@@ -350,17 +411,17 @@ function showPlay(demo = false): void {
       settings.lives > 0 && !demo
         ? el('div', { class: 'hud-item' }, el('span', { class: 'hud-label' }, 'Lives'), hud.lives)
         : null,
-      demo ? el('div', { class: 'demo-tag' }, 'Demo · press any key to play') : null,
+      demo ? el('div', { class: 'demo-tag' }, touch ? 'Demo · tap to play' : 'Demo · press any key to play') : null,
     ),
     el('div', { class: 'time-bar' }, timeFill),
     hud.card,
     hud.answer,
-    keyboard.element,
+    panel ? panel.element : keyboard.element,
   );
 
   reader.reset();
   wrongOnPrompt = false;
-  round = new Round(entriesForThisMachine(), {
+  round = new Round(playEntries, {
     durationMs: demo ? DEMO_MS : settings.seconds * 1000,
     lives: demo ? 0 : settings.lives,
     seed: (demo ? null : settings.seed) ?? (Math.random() * 2 ** 31) | 0,
@@ -400,7 +461,7 @@ function showResult(summary: RoundSummary): void {
       score: summary.score,
       ids: summary.slowest.map((record) => record.entry.id),
     });
-    codes.append(code(`${cardPage}#${fragment}`, 'Take your three home'));
+    codes.append(code(`${cardPage}#${fragment}`, touch ? 'Keep your three' : 'Take your three home'));
   }
   if (settings.signupUrl) codes.append(code(settings.signupUrl, settings.signupLabel));
   show('result');
@@ -440,7 +501,7 @@ function showResult(summary: RoundSummary): void {
       ),
       el('h2', {}, 'Three to learn before you come back'),
       learn,
-      el('p', { class: 'cta' }, 'Press Enter to play again'),
+      touch ? againButton() : el('p', { class: 'cta' }, 'Press Enter to play again'),
     ),
     el(
       'aside',
@@ -453,7 +514,79 @@ function showResult(summary: RoundSummary): void {
 }
 
 function code(address: string, label: string): HTMLElement {
+  // On the phone itself a code to scan is no use: the same address becomes a link.
+  if (touch) return el('a', { class: 'big-button is-plain', href: address, target: '_blank', rel: 'noopener' }, label);
   return el('figure', { class: 'code' }, qrSvg(address, label), el('figcaption', {}, label));
+}
+
+const NO_KEYBOARD: OnScreenKeyboard = {
+  element: document.createElement('div'),
+  hint: () => undefined,
+  press: () => undefined,
+  releaseAll: () => undefined,
+};
+
+/** A tap is an answer, exactly as a key press is. */
+function tap(attempt: Attempt, button?: HTMLElement): void {
+  if (screen !== 'play' || !round) return;
+  const events = round.attempt(attempt, clock());
+  if (button && events.some((event) => event.type === 'wrong')) button.classList.add('is-wrong');
+  handle(events);
+}
+
+function createTouchPanel(): TouchPanel {
+  if (deck.kit.length > 0) {
+    // The kit's own keys, in the order they sit on a keyboard. No ability names: those are the test.
+    const pad = el('div', { class: 'pad' });
+    const buttons = new Map<string, HTMLElement>();
+    for (const ability of deck.kit) {
+      const button = el('button', { class: ability.key.length > 1 ? 'pad-key is-wide' : 'pad-key', type: 'button' }, ability.key);
+      button.addEventListener('pointerdown', (event) => {
+        event.preventDefault();
+        tap({ kind: 'chord', code: ability.code, meta: false, ctrl: false, alt: false, shift: false });
+      });
+      buttons.set(ability.code, button);
+      pad.append(button);
+    }
+    const unlight = () => buttons.forEach((button) => button.classList.remove('is-hint'));
+    return {
+      element: pad,
+      prompt: unlight,
+      hint(entry, step) {
+        unlight();
+        if (entry.keys.kind !== 'seq') return;
+        for (const code of entry.keys.codes.slice(step)) buttons.get(code)?.classList.add('is-hint');
+      },
+    };
+  }
+
+  const grid = el('div', { class: 'choices' });
+  let options: { binding: Binding; button: HTMLElement }[] = [];
+  return {
+    element: grid,
+    prompt(entry) {
+      options = pickChoices(entry, playEntries, Math.random).map((binding) => {
+        const button = el('button', { class: 'choice', type: 'button' }, capElements(binding));
+        button.addEventListener('pointerdown', (event) => {
+          event.preventDefault();
+          if (binding.kind !== 'seq') tap(binding, button);
+        });
+        return { binding, button };
+      });
+      grid.replaceChildren(...options.map((option) => option.button));
+    },
+    hint(entry) {
+      for (const option of options) option.button.classList.toggle('is-hint', sameBinding(option.binding, entry.keys));
+    },
+  };
+}
+
+function againButton(): HTMLElement {
+  const button = el('button', { class: 'big-button', type: 'button' }, 'Play again');
+  button.addEventListener('click', () => {
+    if (clock() - screenSince >= RESULT_GUARD_MS) showName();
+  });
+  return button;
 }
 
 function learnRow(record: PromptRecord): HTMLElement {
@@ -516,7 +649,8 @@ function handle(events: RoundEvent[]): void {
           hud.blurb.textContent = event.entry.blurb;
         }
         // Keep the result of the previous prompt on screen; it fades by itself.
-        if (event.index === 1) answerLine('wait', deck.waiting);
+        if (event.index === 1) answerLine('wait', touch ? deck.waitingTouch : deck.waiting);
+        panel?.prompt(event.entry);
         wrongOnPrompt = false;
         keyboard.hint([]);
         reader.reset();
@@ -524,7 +658,8 @@ function handle(events: RoundEvent[]): void {
         if (bot) bot.dueAt = clock() + (Math.random() < 0.25 ? 2_700 : 800 + Math.random() * 700);
         break;
       case 'hint':
-        answerLine(wrongOnPrompt ? 'bad' : 'note', wrongOnPrompt ? 'Not that one. Press' : 'Press', capElements(event.entry.keys, 'is-hint'));
+        answerLine(wrongOnPrompt ? 'bad' : 'note', wrongOnPrompt ? `Not that one. ${VERB}` : VERB, capElements(event.entry.keys, 'is-hint'));
+        panel?.hint(event.entry, round?.current?.step ?? 0);
         keyboard.hint(capsFor(event.entry.keys).map((cap) => cap.code));
         sound.hint();
         break;
@@ -532,7 +667,10 @@ function handle(events: RoundEvent[]): void {
         if (event.entry.keys.kind !== 'seq') break;
         hud.name.replaceChildren(comboChips(event.entry.keys.codes, event.done));
         // With the hint showing, only the keys still to press stay lit.
-        if (round?.current?.hintShown) keyboard.hint(event.entry.keys.codes.slice(event.done));
+        if (round?.current?.hintShown) {
+          keyboard.hint(event.entry.keys.codes.slice(event.done));
+          panel?.hint(event.entry, event.done);
+        }
         sound.tick();
         break;
       case 'hit':
@@ -542,7 +680,7 @@ function handle(events: RoundEvent[]): void {
         answerLine(
           'good',
           `+${event.record.points}`,
-          event.record.entry.name,
+          el('span', { class: 'answer-name' }, event.record.entry.name),
           capElements(event.record.entry.keys, 'is-small'),
           event.record.outcome === 'hit' ? seconds(event.record.ms) : 'with the hint',
         );
@@ -557,7 +695,8 @@ function handle(events: RoundEvent[]): void {
         if (event.entry.keys.kind === 'seq') hud.name.replaceChildren(comboChips(event.entry.keys.codes, 0));
         // If the answer is already lit, say so; otherwise the hint event that follows does.
         if (round?.current?.hintShown && event.livesLeft !== 0) {
-          answerLine('bad', 'Not that one. Press', capElements(event.entry.keys, 'is-hint'));
+          answerLine('bad', `Not that one. ${VERB}`, capElements(event.entry.keys, 'is-hint'));
+          panel?.hint(event.entry, 0);
         }
         pulse('is-wrong');
         sound.wrong();
@@ -565,7 +704,7 @@ function handle(events: RoundEvent[]): void {
       case 'skip':
         hud.streak.textContent = '0';
         wrongOnPrompt = false;
-        answerLine('note', 'Skipped:', event.record.entry.name, capElements(event.record.entry.keys, 'is-small'));
+        answerLine('note', 'Skipped:', el('span', { class: 'answer-name' }, event.record.entry.name), capElements(event.record.entry.keys, 'is-small'));
         break;
       case 'over':
         if (screen === 'demo') showAttract();
@@ -625,8 +764,10 @@ function onKeyDown(event: KeyboardEvent): void {
     screenSince = now;
     if (event.key === 'Enter') {
       event.preventDefault();
-      callsign = callsign.trim() || randomCallsign();
-      showCountdown();
+      startFromName();
+    } else if (nameInput) {
+      // The text field does its own typing.
+      return;
     } else if (event.key === 'Escape') {
       event.preventDefault();
       showAttract();
@@ -658,6 +799,12 @@ link.listen((message) => {
   if (message.type !== 'changed') return;
   reloadWhenIdle = true;
   if (screen === 'attract' || screen === 'demo') showAttract();
+});
+
+// A tap or a click starts a round too: on a phone it is the only way in.
+app.addEventListener('pointerdown', (event) => {
+  if (screen === 'demo') showName();
+  else if (screen === 'attract' && !(event.target as Element).closest('a, button')) showName();
 });
 
 window.addEventListener('keydown', onKeyDown, { capture: true });
@@ -829,6 +976,7 @@ declare global {
       summary: () => RoundSummary | null;
       current: () => DeckEntry | null;
       soak: () => typeof soak;
+      touch: () => boolean;
     };
   }
 }
@@ -837,6 +985,7 @@ window.keybindRush = {
   summary: () => lastSummary,
   current: () => round?.current?.entry ?? null,
   soak: () => soak,
+  touch: () => touch,
 };
 
 if (soak) {

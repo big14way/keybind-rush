@@ -15,6 +15,9 @@ export interface DeckInfo {
   countLabel: string;
   /** Under the prompt before the first answer. */
   waiting: string;
+  /** The same two lines for a phone or tablet, where answers are tapped. */
+  ledeTouch: string;
+  waitingTouch: string;
   entries: Record<Platform, readonly DeckEntry[]>;
   /** The abilities a player has to learn, for decks that make up their own bindings. */
   kit: readonly Ability[];
@@ -28,6 +31,8 @@ export const DECKS: Record<DeckId, DeckInfo> = {
     lede: 'An action appears. Press its shortcut. Stuck? Wait two seconds and the keys light up.',
     countLabel: 'real IDE shortcuts',
     waiting: 'Press the shortcut',
+    ledeTouch: 'An action appears. Tap its shortcut out of four. Stuck? Wait two seconds and it lights up.',
+    waitingTouch: 'Tap the right shortcut',
     entries: IDE_DECK,
     kit: [],
   },
@@ -38,6 +43,8 @@ export const DECKS: Record<DeckId, DeckInfo> = {
     lede: 'Press the abilities in order. Stuck? The keys light up.',
     countLabel: 'combos',
     waiting: 'Press the abilities in order',
+    ledeTouch: 'Tap the abilities in order. Stuck? The keys light up.',
+    waitingTouch: 'Tap the abilities in order',
     // The same keys on every keyboard.
     entries: { mac: ARENA_ENTRIES, win: ARENA_ENTRIES },
     kit: ARENA_KIT,

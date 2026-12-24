@@ -825,3 +825,269 @@ a.ghost {
     animation-iteration-count: 1 !important;
   }
 }
+
+/* Touch -----------------------------------------------------------------------------------
+   A phone or tablet has no keyboard: answers are tapped. The IDE deck offers four shortcuts,
+   the Arena deck a pad of its own keys. */
+
+.choices,
+.pad {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: calc(var(--u) * 1.4);
+}
+
+.choice,
+.pad-key,
+.big-button {
+  font: inherit;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: calc(var(--u) * 1.6);
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.choice {
+  min-height: calc(var(--u) * 11);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: calc(var(--u) * 1);
+}
+
+.choice .caps {
+  flex-wrap: wrap;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.choice .cap {
+  min-width: calc(var(--u) * 4.6);
+  height: calc(var(--u) * 4.6);
+  font-size: calc(var(--u) * 2);
+}
+
+.choice .cap small {
+  display: none;
+}
+
+.choice:active,
+.pad-key:active {
+  transform: translateY(calc(var(--u) * 0.3));
+}
+
+.choice.is-hint {
+  border-color: var(--hint);
+  box-shadow: 0 0 0 calc(var(--u) * 0.4) color-mix(in srgb, var(--hint) 45%, transparent);
+}
+
+.choice.is-wrong {
+  border-color: var(--bad);
+  opacity: 0.45;
+}
+
+.pad-key {
+  min-height: calc(var(--u) * 11);
+  font-family: var(--mono);
+  font-weight: 700;
+  font-size: calc(var(--u) * 3.2);
+}
+
+.pad-key.is-wide {
+  font-size: calc(var(--u) * 2);
+}
+
+.pad-key.is-hint {
+  background: var(--hint);
+  border-color: #a8730a;
+  color: var(--ink);
+}
+
+.big-button {
+  align-self: flex-start;
+  display: inline-block;
+  font-weight: 700;
+  font-size: max(16px, calc(var(--u) * 2.2));
+  padding: calc(var(--u) * 1.4) calc(var(--u) * 3.4);
+  background: var(--hint);
+  border-color: var(--hint);
+  color: var(--ink);
+  text-decoration: none;
+  text-align: center;
+}
+
+.big-button.is-plain {
+  background: var(--panel-2);
+  border-color: var(--line);
+  color: var(--text);
+  font-size: max(15px, calc(var(--u) * 1.8));
+  padding: calc(var(--u) * 1.1) calc(var(--u) * 2);
+}
+
+#app[data-screen='name'] .big-button {
+  align-self: center;
+}
+
+.name-input {
+  /* 16px at least, or iOS zooms the page when the field is tapped. */
+  font: 700 max(18px, calc(var(--u) * 4)) var(--mono);
+  color: var(--text);
+  text-align: center;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  width: min(100%, 15ch);
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-bottom: calc(var(--u) * 0.4) solid var(--hint);
+  border-radius: calc(var(--u) * 1);
+  padding: calc(var(--u) * 1.2) calc(var(--u) * 1.6);
+  user-select: text;
+}
+
+.is-touch .codes {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+/* A screen held upright: one column, and type sized from the width. */
+
+@media (max-aspect-ratio: 4/5) {
+  :root {
+    --u: clamp(5px, 2.35vw, 13px);
+  }
+
+  #app {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
+    grid-template-areas:
+      'brand'
+      'main'
+      'side'
+      'foot';
+    padding: calc(var(--u) * 3) calc(var(--u) * 2.4);
+    gap: calc(var(--u) * 1.6);
+  }
+
+  h1 {
+    font-size: calc(var(--u) * 3.6);
+  }
+
+  .kit-name small {
+    display: none;
+  }
+
+  .choice .caps {
+    gap: calc(var(--u) * 0.5);
+  }
+
+  .choice .cap {
+    min-width: calc(var(--u) * 3.6);
+    height: calc(var(--u) * 3.6);
+    padding: 0 calc(var(--u) * 0.7);
+    font-size: calc(var(--u) * 1.8);
+  }
+
+  #app[data-screen='attract'] .side {
+    display: none;
+  }
+
+  .kit {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .count {
+    font-size: calc(var(--u) * 20);
+  }
+
+  .hud {
+    gap: calc(var(--u) * 3);
+    flex-wrap: wrap;
+  }
+
+  .demo-tag {
+    font-size: calc(var(--u) * 1.5);
+    padding: calc(var(--u) * 0.4) calc(var(--u) * 1.4);
+  }
+
+  .prompt-name {
+    white-space: normal;
+    font-size: calc(var(--u) * 3.8);
+  }
+
+  .prompt-name.is-long {
+    font-size: calc(var(--u) * 3.2);
+  }
+
+  .chips {
+    font-size: calc(var(--u) * 2.4);
+  }
+
+  .answer {
+    height: auto;
+    min-height: calc(var(--u) * 7);
+  }
+
+  .answer-line {
+    flex-wrap: wrap;
+    justify-content: center;
+    row-gap: calc(var(--u) * 0.6);
+    font-size: calc(var(--u) * 1.8);
+  }
+
+  .answer-name {
+    display: none;
+  }
+
+  .answer .cap {
+    min-width: calc(var(--u) * 4.4);
+    height: calc(var(--u) * 4.4);
+    font-size: calc(var(--u) * 2);
+  }
+
+  .answer .cap small {
+    display: none;
+  }
+
+  .choices {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .choice,
+  .pad-key {
+    min-height: calc(var(--u) * 12);
+  }
+
+  /* The result is a page to read, so it scrolls. */
+  body:has(#app[data-screen='result']) {
+    overflow-y: auto;
+  }
+
+  #app[data-screen='result'] {
+    height: auto;
+    min-height: 100%;
+    grid-template-rows: auto auto auto auto;
+  }
+
+  .result-top {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: calc(var(--u) * 1.6);
+  }
+
+  .stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+
+  .learn li {
+    grid-template-columns: minmax(0, 1fr);
+    gap: calc(var(--u) * 0.8);
+  }
+
+  .learn-how {
+    text-align: left;
+  }
+}

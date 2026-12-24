@@ -17,6 +17,10 @@ browser. The game has not been played at a real event, and nobody outside the pr
   two to four abilities to press in order. The kit is shown on the start screen and during the
   countdown. Every ability and combo name is our own.
 
+**On a phone or tablet** there is no keyboard, so answers are tapped: the IDE deck shows four shortcuts
+and you pick the right one, and the Arena deck gets a pad of its eight keys. It is the same round engine,
+scoring and result. The booth version, with a real keyboard, is the one the game is designed for.
+
 Four pages:
 
 - the game (`index.html`): start screen, callsign, 60-second round, and a result with the three
@@ -42,6 +46,7 @@ which shortcuts reach the game on Windows.
 | Round engine: prompts, hints, lives, streaks, scoring, key sequences | `src/engine/` | Tested |
 | Play screen with an on-screen keyboard that lights the answer | `src/main.ts`, `src/ui/` | Works; checked by hand in Chromium |
 | Demo on an idle start screen: a bot plays through the same engine | `src/main.ts` | Works; checked by hand in Chromium |
+| Touch mode for phones and tablets | `src/main.ts`, `src/choices.ts` | Works in a phone-sized frame in Chromium with scripted taps; first tried on a real iPhone on 24 December 2026, result not yet confirmed |
 | Board for a second screen: today's scores, now playing, player counts | `board.html`, `src/board.ts`, `src/live.ts` | Works; checked by hand with two tabs in Chromium |
 | Staff page: setup, CSV download, closing the board, keyboard check | `staff.html`, `src/staff.ts`, `src/settings.ts`, `src/store.ts` | Works; checked by hand in Chromium. The keyboard check was tried with scripted key presses only |
 | QR codes, read back in tests by a separate QR reader | `src/ui/qr.ts`, `tests/qr.test.ts` | Tested; not yet scanned with a phone |
@@ -80,22 +85,23 @@ Needs Node 22.18 or newer and pnpm.
 ```sh
 pnpm install
 pnpm dev         # play at the address it prints
-pnpm test        # 114 tests
+pnpm test        # 123 tests
 pnpm deck        # regenerate the deck from the keymap files
 pnpm typecheck
 ```
 
 Settings for a machine are saved on the staff page. The address can override them for one visit:
 `?deck=ide` or `arena`, `?keymap=mac` or `win`, `?seconds=60`, `?lives=3` (0 turns lives off), `?fkeys=0` to leave out F-key
-shortcuts, `?nav=1` if the keyboard has Delete/Home/End keys, `?mute=1`. `?soak=300` runs the soak test with that many rounds and shows a report at the end.
+shortcuts, `?nav=1` if the keyboard has Delete/Home/End keys, `?mute=1`, `?touch=1` to try the phone version on a computer. `?soak=300` runs the soak test with that many rounds and shows a report at the end.
 
 ## JetBrains tools used so far
 
 - **WebStorm**: the project is a WebStorm project. `.idea/runConfigurations/` holds shared run
   configurations for the dev server, the build, the deck generator, the type check, all tests, and
   debugging in the browser.
-- **Junie** (JetBrains' coding agent, command line, free Lite plan): given three tasks so far: the score
-  export, the take-home card link, and key sequences in the round engine. Each prompt, what Junie changed and what was checked afterwards is
+- **Junie** (JetBrains' coding agent, command line, free Lite plan): given four tasks so far: the score
+  export, the take-home card link, key sequences in the round engine, and picking the four tap options
+  for a phone. Each prompt, what Junie changed and what was checked afterwards is
   in `docs/junie-tasks.md`, and each has its own commit. Junie reads its rules from `.junie/AGENTS.md`.
 - The rest of the code so far was written with Claude Code.
 
