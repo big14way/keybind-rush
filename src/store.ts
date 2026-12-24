@@ -23,6 +23,32 @@ export function dayOf(at: number): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
+export function toCsv(rows: readonly ScoreRow[]): string {
+  const header = 'name,score,hits,hinted,median_ms,best_streak,deck,platform,day,time';
+  const csvField = (value: string | number): string => {
+    const text = String(value);
+    return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
+  };
+  const lines = rows.map((row) => {
+    const date = new Date(row.at);
+    const pad = (n: number) => String(n).padStart(2, '0');
+    const name = /^[=+\-@]/.test(row.name) ? `'${row.name}` : row.name;
+    return [
+      name,
+      row.score,
+      row.hits,
+      row.hinted,
+      row.medianMs ?? '',
+      row.bestStreak,
+      row.deck,
+      row.platform,
+      dayOf(row.at),
+      `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`,
+    ].map(csvField).join(',');
+  });
+  return [header, ...lines].join('\r\n') + '\r\n';
+}
+
 export function loadScores(storage: Pick<Storage, 'getItem'> = localStorage): ScoreRow[] {
   try {
     const parsed: unknown = JSON.parse(storage.getItem(KEY) ?? '[]');

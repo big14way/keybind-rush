@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dayOf, loadScores, ranked, saveScore, type ScoreRow, today } from '../src/store.ts';
+import { dayOf, loadScores, ranked, saveScore, toCsv, type ScoreRow, today } from '../src/store.ts';
 
 function memoryStorage(initial: Record<string, string> = {}) {
   const data = new Map(Object.entries(initial));
@@ -44,5 +44,40 @@ describe('score store', () => {
     expect(today(rows, noon).map((r) => r.id)).toEqual(['new']);
     expect(dayOf(noon)).toBe('2026-12-24');
     expect(dayOf(yesterday)).toBe('2026-12-23');
+  });
+
+  it('exports rows with the expected columns, local date and time, and CRLF endings', () => {
+    const at = new Date(2026, 11, 24, 9, 8, 7).getTime();
+    const rows = [
+      { ...row('first', 42, at), name: 'Ada', hits: 7, hinted: 2, medianMs: null, bestStreak: 4, deck: 'arena' },
+      { ...row('second', 3, at + 1000), name: 'Lin' },
+    ];
+
+    expect(toCsv([])).toBe('name,score,hits,hinted,median_ms,best_streak,deck,platform,day,time\r\n');
+    expect(toCsv(rows)).toBe(
+      'name,score,hits,hinted,median_ms,best_streak,deck,platform,day,time\r\n' +
+      'Ada,42,7,2,,4,arena,mac,2026-12-24,09:08:07\r\n' +
+      'Lin,3,1,0,900,1,ide,mac,2026-12-24,09:08:08\r\n',
+    );
+  });
+
+  it('quotes CSV fields and prefixes formula-like names with an apostrophe', () => {
+    const at = new Date(2026, 11, 24, 9, 8, 7).getTime();
+    const rows = [
+      { ...row('equals', 1, at), name: '=SUM(1,2)' },
+      { ...row('plus', 2, at), name: '+value' },
+      { ...row('minus', 3, at), name: '-value' },
+      { ...row('at', 4, at), name: '@value' },
+      { ...row('escaped', 5, at), name: 'A,"B\nC', deck: 'deck, "one"\ntwo' },
+    ];
+
+    expect(toCsv(rows)).toBe(
+      'name,score,hits,hinted,median_ms,best_streak,deck,platform,day,time\r\n' +
+      "\"'=SUM(1,2)\",1,1,0,900,1,ide,mac,2026-12-24,09:08:07\r\n" +
+      "'+value,2,1,0,900,1,ide,mac,2026-12-24,09:08:07\r\n" +
+      "'-value,3,1,0,900,1,ide,mac,2026-12-24,09:08:07\r\n" +
+      "'@value,4,1,0,900,1,ide,mac,2026-12-24,09:08:07\r\n" +
+      '"A,""B\nC",5,1,0,900,1,"deck, ""one""\ntwo",mac,2026-12-24,09:08:07\r\n',
+    );
   });
 });
