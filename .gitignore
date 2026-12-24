@@ -15,3 +15,5 @@ playwright-report/
 .idea/httpRequests/
 .idea/dataSources.local.xml
 .idea/AugmentWebviewStateStore.xml
+.vercel
+.env*
