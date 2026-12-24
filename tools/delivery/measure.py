@@ -8,6 +8,11 @@ had the keyboard afterwards. Standard library only.
 
     python tools/delivery/measure.py --browser chrome --list list.json --out result.json
 
+--mode tab (the default) measures an ordinary tab. --mode fullscreen puts the page in fullscreen
+first, as the game's Fullscreen button does; --mode fullscreen-lock also asks for Keyboard Lock,
+which the game does where the browser has it. In those modes a shortcut that takes the page out of
+fullscreen does not count as delivered.
+
 The list comes from `node tools/delivery-list.ts win --out list.json`.
 """
 
@@ -41,9 +46,20 @@ addEventListener('keydown', (e) => {
   post('/key', { code: e.code, ctrl: e.ctrlKey, alt: e.altKey, shift: e.shiftKey, meta: e.metaKey });
 }, true);
 addEventListener('keyup', (e) => e.preventDefault(), true);
+const mode = new URLSearchParams(location.search).get('mode') || 'tab';
+let lock = 'off';
+addEventListener('pointerdown', async () => {
+  if (mode === 'tab' || document.fullscreenElement) return;
+  try { await document.documentElement.requestFullscreen(); } catch { return; }
+  if (mode !== 'fullscreen-lock') return;
+  if (!navigator.keyboard || !navigator.keyboard.lock) { lock = 'missing'; return; }
+  try { await navigator.keyboard.lock(); lock = 'on'; } catch { lock = 'refused'; }
+});
 setInterval(() => post('/beat', {
   focus: document.hasFocus(),
   visible: document.visibilityState === 'visible',
+  fullscreen: !!document.fullscreenElement,
+  lock,
   agent: navigator.userAgent,
 }), 100);
 </script></body></html>
@@ -52,6 +68,7 @@ setInterval(() => post('/beat', {
 
 class State:
     def __init__(self):
+        self.mode = 'tab'
         self.lock = threading.Lock()
         self.keys = []
         self.beat_at = 0.0
@@ -82,11 +99,21 @@ class State:
         with self.lock:
             return list(self.keys)
 
-    def ready(self):
-        """The page is alive, visible and holds the keyboard."""
+    def problem(self):
+        """None if the page is alive, holds the keyboard and is in the state the mode asks for."""
         with self.lock:
-            fresh = time.monotonic() - self.beat_at < 0.6
-            return fresh and bool(self.beat.get('focus')) and bool(self.beat.get('visible'))
+            if time.monotonic() - self.beat_at >= 0.6:
+                return 'went away'
+            if not (self.beat.get('focus') and self.beat.get('visible')):
+                return 'lost the keyboard'
+            if self.mode != 'tab' and not self.beat.get('fullscreen'):
+                return 'left fullscreen'
+            if self.mode == 'fullscreen-lock' and self.beat.get('lock') != 'on':
+                return f"had no Keyboard Lock ({self.beat.get('lock')})"
+            return None
+
+    def ready(self):
+        return self.problem() is None
 
     def agent(self):
         with self.lock:
@@ -325,31 +352,43 @@ class Rig:
                 continue
             time.sleep(1.0)
             self.windows.click_into(hwnd)
-            deadline = time.monotonic() + 5
+            deadline = time.monotonic() + 6
             while time.monotonic() < deadline and not STATE.ready():
                 time.sleep(0.1)
-            if STATE.ready() and self.press(CONTROL_KEY)[0]:
+            if STATE.mode != 'tab':
+                time.sleep(1.0)  # the move into fullscreen has an animation
+            if STATE.ready() and self.press(CONTROL_KEY) == (True, None):
                 return
+            print(f'start {self.launches}: page {STATE.problem() or "got no plain key press"}', flush=True)
         raise SystemExit('The test page never received a plain key press: the rig does not work here.')
 
     def press(self, item):
-        """Sends one shortcut. Returns (page got the keydown, page still holds the keyboard)."""
+        """Sends one shortcut. Returns (page got the keydown, what is wrong with the page afterwards or None)."""
         STATE.clear_keys()
         self.windows.chord(item)
         time.sleep(0.6)
-        return STATE.saw(item), STATE.ready()
+        return STATE.saw(item), STATE.problem()
 
 
 CONTROL_KEY = {'keystroke': 'K', 'code': 'KeyK', 'ctrl': False, 'alt': False, 'shift': False, 'meta': False}
 # Windows itself acts on this one whatever is sent by software, so pressing it would prove nothing.
 NEVER_SENT = {'alt ctrl DELETE': 'Windows takes it before any program; software cannot send it'}
 
-OUTCOME = {
-    (True, True): None,
-    (True, False): 'the page got the keydown, then lost the keyboard or went away',
-    (False, True): 'the page got nothing and kept the keyboard',
-    (False, False): 'the page got nothing and lost the keyboard or went away',
+MODES = {
+    'tab': 'plain tab, not fullscreen',
+    'fullscreen': 'fullscreen from the page (requestFullscreen), no Keyboard Lock',
+    'fullscreen-lock': 'fullscreen from the page (requestFullscreen) with Keyboard Lock',
 }
+
+
+def outcome(pressed):
+    """None if the shortcut was delivered, else what was seen."""
+    got, problem = pressed
+    if got and not problem:
+        return None
+    if got:
+        return f'the page got the keydown, then {problem}'
+    return f"the page got nothing and {problem or 'kept the keyboard'}"
 
 
 def main():
@@ -357,7 +396,9 @@ def main():
     parser.add_argument('--browser', choices=sorted(BROWSERS), required=True)
     parser.add_argument('--list', required=True)
     parser.add_argument('--out', required=True)
+    parser.add_argument('--mode', choices=sorted(MODES), default='tab')
     args = parser.parse_args()
+    STATE.mode = args.mode
     if sys.platform != 'win32':
         raise SystemExit('This measurement sends keys through Windows; run it on Windows.')
 
@@ -366,7 +407,7 @@ def main():
 
     server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    rig = Rig(args.browser, f'http://127.0.0.1:{server.server_address[1]}/')
+    rig = Rig(args.browser, f'http://127.0.0.1:{server.server_address[1]}/?mode={args.mode}')
 
     results, notes, never_sent = {}, {}, {}
     rig.start()
@@ -378,18 +419,16 @@ def main():
             continue
         if not STATE.ready():
             rig.start()
-        first = rig.press(item)
-        problem = OUTCOME[first]
+        problem = outcome(rig.press(item))
         if problem:
             # Once more in a newly opened browser, so one bad moment of the rig is not written down.
             rig.start()
-            second = rig.press(item)
-            if OUTCOME[second] is None:
+            again = outcome(rig.press(item))
+            if again is None:
                 notes[name] = f'delivered on the second try; first try: {problem}'
-                problem = None
             else:
-                problem = OUTCOME[second]
                 rig.start()
+            problem = again
         results[name] = 'taken' if problem else 'delivered'
         if problem:
             notes[name] = problem
@@ -400,7 +439,8 @@ def main():
         'platform': 'win',
         'os': platform.platform(),
         'machine': 'GitHub-hosted runner' if os.environ.get('GITHUB_ACTIONS') else platform.node(),
-        'browser': f"{rig.browser['name']}, plain tab, not fullscreen",
+        'browser': f"{rig.browser['name']}, {MODES[args.mode]}",
+        'mode': args.mode,
         'userAgent': agent,
         'date': datetime.date.today().isoformat(),
         'method': (
@@ -410,7 +450,7 @@ def main():
         ),
         'legend': {
             'delivered': 'the page received the keydown and still had the keyboard afterwards',
-            'taken': 'the browser or Windows acted on it: the page got nothing, or lost the keyboard',
+            'taken': 'the browser or Windows acted on it: the page got nothing, lost the keyboard, or left the mode measured',
         },
         'neverSent': never_sent,
         'browserStarts': rig.launches,

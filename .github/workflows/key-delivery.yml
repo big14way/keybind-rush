@@ -16,6 +16,7 @@ jobs:
       fail-fast: false
       matrix:
         browser: [chrome, edge]
+        mode: [tab, fullscreen, fullscreen-lock]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -23,8 +24,8 @@ jobs:
           node-version: 24
       - name: List the deck's Windows shortcuts
         run: node tools/delivery-list.ts win --out keystrokes.json
-      - name: Press each one in ${{ matrix.browser }}
-        run: python tools/delivery/measure.py --browser ${{ matrix.browser }} --list keystrokes.json --out windows-${{ matrix.browser }}.json
+      - name: Press each one in ${{ matrix.browser }} (${{ matrix.mode }})
+        run: python tools/delivery/measure.py --browser ${{ matrix.browser }} --mode ${{ matrix.mode }} --list keystrokes.json --out windows-${{ matrix.browser }}-${{ matrix.mode }}.json
       - name: Picture of the screen if the run failed
         if: failure()
         shell: pwsh
@@ -33,12 +34,12 @@ jobs:
           $bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
           $bitmap = New-Object System.Drawing.Bitmap $bounds.Width, $bounds.Height
           [System.Drawing.Graphics]::FromImage($bitmap).CopyFromScreen($bounds.Location, [System.Drawing.Point]::Empty, $bounds.Size)
-          $bitmap.Save("$PWD\screen-${{ matrix.browser }}.png")
+          $bitmap.Save("$PWD\screen-${{ matrix.browser }}-${{ matrix.mode }}.png")
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: key-delivery-${{ matrix.browser }}
+          name: key-delivery-${{ matrix.browser }}-${{ matrix.mode }}
           path: |
-            windows-${{ matrix.browser }}.json
-            screen-${{ matrix.browser }}.png
+            windows-${{ matrix.browser }}-${{ matrix.mode }}.json
+            screen-${{ matrix.browser }}-${{ matrix.mode }}.png
           if-no-files-found: ignore
