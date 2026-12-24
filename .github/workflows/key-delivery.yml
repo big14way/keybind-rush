@@ -1,45 +1,72 @@
-# Measures which of the deck's Windows shortcuts reach a web page, with real key events on a
-# Windows machine. Started by hand; the tables it prints are committed under data/delivery/.
+# Measures which of the deck's Windows/Linux shortcuts reach a web page, with real key events on
+# GitHub's Windows and Linux machines. Started by hand; the tables it prints are committed under
+# data/delivery/.
 name: Key delivery on Windows
 
 on:
   workflow_dispatch:
+    inputs:
+      systems:
+        description: Machines to measure on (JSON list)
+        default: '["windows-latest", "ubuntu-latest"]'
+      modes:
+        description: Modes to measure (JSON list)
+        default: '["tab", "fullscreen", "fullscreen-lock", "app", "game"]'
 
 permissions:
   contents: read
 
 jobs:
   measure:
-    runs-on: windows-latest
+    runs-on: ${{ matrix.system }}
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
+        system: ${{ fromJSON(inputs.systems) }}
         browser: [chrome, edge]
-        mode: [tab, fullscreen, fullscreen-lock]
+        mode: ${{ fromJSON(inputs.modes) }}
+        exclude:
+          - system: ubuntu-latest
+            browser: edge
+    env:
+      NAME: ${{ startsWith(matrix.system, 'windows') && 'windows' || 'linux' }}-${{ matrix.browser }}-${{ matrix.mode }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - name: List the deck's Windows shortcuts
+      - name: List the deck's Windows/Linux shortcuts
         run: node tools/delivery-list.ts win --out keystrokes.json
-      - name: Press each one in ${{ matrix.browser }} (${{ matrix.mode }})
-        run: python tools/delivery/measure.py --browser ${{ matrix.browser }} --mode ${{ matrix.mode }} --list keystrokes.json --out windows-${{ matrix.browser }}-${{ matrix.mode }}.json
+      - name: Build the game
+        if: matrix.mode == 'game'
+        run: |
+          npm install --global pnpm@10
+          pnpm install --frozen-lockfile
+          pnpm build
+      - name: Press each one (Windows)
+        if: runner.os == 'Windows'
+        run: python tools/delivery/measure.py --browser ${{ matrix.browser }} --mode ${{ matrix.mode }} --dist dist --list keystrokes.json --out ${{ env.NAME }}.json
+      - name: Press each one (Linux, on a virtual display)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb xdotool openbox
+          xvfb-run -a -s "-screen 0 1440x900x24" python3 tools/delivery/measure.py --browser ${{ matrix.browser }} --mode ${{ matrix.mode }} --dist dist --list keystrokes.json --out ${{ env.NAME }}.json
       - name: Picture of the screen if the run failed
-        if: failure()
+        if: failure() && runner.os == 'Windows'
         shell: pwsh
         run: |
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
           $bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
           $bitmap = New-Object System.Drawing.Bitmap $bounds.Width, $bounds.Height
           [System.Drawing.Graphics]::FromImage($bitmap).CopyFromScreen($bounds.Location, [System.Drawing.Point]::Empty, $bounds.Size)
-          $bitmap.Save("$PWD\screen-${{ matrix.browser }}-${{ matrix.mode }}.png")
+          $bitmap.Save("$PWD\screen-${{ env.NAME }}.png")
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: key-delivery-${{ matrix.browser }}-${{ matrix.mode }}
+          name: key-delivery-${{ env.NAME }}
           path: |
-            windows-${{ matrix.browser }}-${{ matrix.mode }}.json
-            screen-${{ matrix.browser }}-${{ matrix.mode }}.png
+            ${{ env.NAME }}.json
+            screen-${{ env.NAME }}.png
           if-no-files-found: ignore
