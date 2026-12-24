@@ -7,6 +7,7 @@ import type { DeckEntry, Platform } from './engine/types.ts';
 import { openLiveLink } from './live.ts';
 import { detectPlatform, keyboardLock, playable } from './platform.ts';
 import { type BoothSettings, cardPageUrl, LIMITS, loadSettings, saveSettings } from './settings.ts';
+import { drillLine, drillStats } from './drill-stats.ts';
 import { dayBoard, dayOf, loadLocks, loadScores, replaceScores, setLock, toCsv, today } from './store.ts';
 import { clear, el } from './ui/dom.ts';
 import { keycaps } from './ui/labels.ts';
@@ -224,6 +225,8 @@ function scoresSection(): HTMLElement {
       leader ? `today's best: ${leader.name}, ${leader.score}` : 'no score yet today',
       board.closedAt === null ? '' : ` · board closed at ${time(board.closedAt)}`,
     ),
+    // What the day's drills show, counted from this machine's own rounds.
+    settings.drill ? el('p', { class: 's-facts' }, `Drill, today, every deck: ${drillLine(drillStats(today(all, now)))}`) : null,
     el('div', { class: 's-actions' }, download, lock, clearToday, clearAll),
     el('p', { class: 's-hint' }, `Scores stay in this browser on this machine. ${today(all, now).length === 0 ? '' : 'Download them before deleting.'}`),
   );
