@@ -1,0 +1,283 @@
+{
+ "clips_dir": "clips",
+ "work_dir": "build",
+ "output": "keybind-rush-demo.mp4",
+ "voice": "en-US-AndrewMultilingualNeural",
+ "voice_rate": "+10%",
+ "crossfade": 0.5,
+ "captions": false,
+ "brand": {
+  "name": "Keybind Rush",
+  "domain": "keybindrush.vercel.app",
+  "paper": "#0c0e13",
+  "paper_deep": "#1c212c",
+  "ink": "#edf0f6",
+  "ink_soft": "#b3bccc",
+  "ink_faint": "#5f6b78",
+  "accent": "#ffb829",
+  "accent_soft": "#ffd98a",
+  "card": "#151922"
+ },
+ "scenes": [
+  {
+   "id": "s1",
+   "kind": "laptop",
+   "layout": "wide",
+   "src": "main.webm",
+   "cut": [
+    0.4,
+    12.4
+   ],
+   "crop": [
+    1440,
+    810,
+    0,
+    0
+   ],
+   "max_speed": 1.3,
+   "step": "01",
+   "head": "A 60-second game for an event booth",
+   "sub": "Walk up, press any key, type a callsign. No account, nothing to install.",
+   "vo": "Keybind Rush is a sixty-second game for an event booth. A visitor walks up, presses any key, types a callsign, and has one minute to press real JetBrains shortcuts from memory.",
+   "device_h": 800
+  },
+  {
+   "id": "s2",
+   "kind": "laptop",
+   "layout": "wide",
+   "src": "main.webm",
+   "cut": [
+    10.2,
+    22.6
+   ],
+   "crop": [
+    1440,
+    810,
+    0,
+    0
+   ],
+   "max_speed": 1.2,
+   "step": "02",
+   "head": "No tutorial: the first prompt shows its keys",
+   "sub": "Then an action appears and you press its shortcut. The small editor shows what it does.",
+   "vo": "The first prompt comes with its keys already lit, so nobody needs a tutorial. From then on, an action appears and you press its shortcut. The small editor beside it shows what that shortcut does in the IDE.",
+   "device_h": 800
+  },
+  {
+   "id": "s3",
+   "kind": "laptop",
+   "layout": "wide",
+   "src": "main.webm",
+   "cut": [
+    22.6,
+    36.4
+   ],
+   "crop": [
+    1440,
+    810,
+    0,
+    0
+   ],
+   "max_speed": 1.2,
+   "step": "03",
+   "head": "Stuck? The keys light up after two seconds",
+   "sub": "A hinted answer still scores. A wrong key costs one of three lives.",
+   "vo": "Stuck? After two seconds the keys light up, and the answer still scores, only less. A wrong key costs one of three lives. Every prompt is read from JetBrains' own keymap files, so the game teaches the product it stands next to.",
+   "device_h": 800
+  },
+  {
+   "id": "s4",
+   "kind": "laptop",
+   "layout": "wide",
+   "src": "main.webm",
+   "cut": [
+    66.6,
+    82.4
+   ],
+   "crop": [
+    1440,
+    810,
+    0,
+    0
+   ],
+   "max_speed": 1.5,
+   "step": "04",
+   "head": "A score, a title, and your three slowest",
+   "sub": "Staff can put up a score to beat; the result says how far you were from it.",
+   "vo": "When time is up you get a score, a title, and the three shortcuts your hands were slowest on. Staff can put up a score to beat, and the result says how far you were from it.",
+   "device_h": 800
+  },
+  {
+   "id": "s5",
+   "kind": "laptop",
+   "layout": "wide",
+   "src": "main.webm",
+   "cut": [
+    82.4,
+    93.0
+   ],
+   "crop": [
+    1440,
+    810,
+    0,
+    0
+   ],
+   "max_speed": 1.5,
+   "step": "05",
+   "head": "Press Space: the same three, once each",
+   "sub": "No clock, no score. The game counts how many now come from memory.",
+   "vo": "Press space and those three come back, once each, with no clock. The game counts how many you now know from memory.",
+   "device_h": 800
+  },
+  {
+   "id": "s6",
+   "kind": "laptop",
+   "layout": "wide",
+   "src": "card.mp4",
+   "cut": [
+    [
+     0.4,
+     5.6
+    ],
+    [
+     8.6,
+     19.6
+    ]
+   ],
+   "crop": [
+    1920,
+    1080,
+    0,
+    0
+   ],
+   "max_speed": 1.7,
+   "step": "06",
+   "head": "A card to take home, from a QR code",
+   "sub": "Your three on your phone, with a button to practise them by tap. The card stores nothing.",
+   "vo": "A QR code puts the same three on your phone, as a card to keep. A button there opens them again for practice, by tap. The card stores nothing about you.",
+   "device_h": 800
+  },
+  {
+   "id": "s7",
+   "kind": "laptop",
+   "layout": "wide",
+   "src": "board.webm",
+   "cut": [
+    2.4,
+    18.0
+   ],
+   "crop": [
+    1440,
+    810,
+    0,
+    0
+   ],
+   "max_speed": 1.5,
+   "step": "07",
+   "head": "A live board for a second screen",
+   "sub": "Today's scores, who is playing now, the shortcut visitors knew least. No server.",
+   "vo": "For the booth, a second screen shows today's board, who is playing now, and the shortcut today's visitors knew least. It runs inside the browser: no server, and no Wi-Fi once the page has loaded.",
+   "device_h": 800
+  },
+  {
+   "id": "s8",
+   "kind": "laptop",
+   "layout": "wide",
+   "src": "staff.webm",
+   "cut": [
+    [
+     1.0,
+     13.0
+    ],
+    [
+     16.0,
+     18.6
+    ],
+    [
+     24.0,
+     31.0
+    ]
+   ],
+   "crop": [
+    1440,
+    810,
+    0,
+    0
+   ],
+   "max_speed": 1.7,
+   "step": "08",
+   "head": "One page for staff, and a deck for fan events",
+   "sub": "Deck, round length, the day's scores as a file, names kept off the board. Arena deck: ability combos.",
+   "vo": "Staff get one page: pick the deck, set the round, download the day's scores, close the board, and block names they don't want on a public screen. A second deck swaps shortcuts for ability combos, for a fan event.",
+   "device_h": 800
+  },
+  {
+   "id": "s9",
+   "kind": "laptop",
+   "layout": "wide",
+   "src": "webstorm.mp4",
+   "cut": [
+    0,
+    23
+   ],
+   "crop": [
+    1920,
+    1080,
+    0,
+    0
+   ],
+   "max_speed": 1.0,
+   "step": "09",
+   "head": "Built in WebStorm, with Junie and Air",
+   "sub": "17 Junie tasks, each prompt logged word for word; changes read in Air's Code Review before commit.",
+   "vo": "It was built in WebStorm. Junie, JetBrains' coding agent, wrote seventeen bounded pieces of it, from rules in the round engine to the callsign check. Every prompt is logged word for word in the repo, and since the seventh, each change was read in Air's Code Review before it was committed. The rest of the code was written with Claude Code.",
+   "device_h": 800
+  },
+  {
+   "id": "s10",
+   "kind": "slide",
+   "label": "Where it stands",
+   "head": "Two hours at real speed,\nno errors",
+   "image": "stills/board-panel.jpg",
+   "bullets": [
+    {
+     "k": "Measured",
+     "v": "A script played it with real key presses on GitHub's machines: 103 rounds in 2 hours, 0 errors."
+    },
+    {
+     "k": "Played",
+     "v": "By its builder, on a Mac and an iPhone. The take-home code was scanned with a real phone."
+    },
+    {
+     "k": "Not yet",
+     "v": "It has not been to a real event."
+    }
+   ],
+   "vo": "On GitHub's machines, a script played it at real speed, with real key presses, for two hours: one hundred and three rounds, and no errors. Its builder has played it on a Mac and an iPhone. It has not been to a real event yet."
+  },
+  {
+   "id": "end",
+   "kind": "end",
+   "lines": [
+    "Keybind Rush",
+    "Put it on a booth laptop."
+   ],
+   "links": [
+    [
+     "Play",
+     "keybindrush.vercel.app"
+    ],
+    [
+     "Code",
+     "github.com/big14way/keybind-rush"
+    ],
+    [
+     "Built by",
+     "Godswill Idolor, solo, in Nigeria"
+    ]
+   ],
+   "footer": "Open source (MIT). Cloud9 x JetBrains hackathon, event mini game.",
+   "vo": "Keybind Rush. Built solo by Godswill Idolor, in Nigeria. It is open source, and it runs from one link. Put it on a booth laptop, and see which shortcuts your visitors know."
+  }
+ ]
+}
