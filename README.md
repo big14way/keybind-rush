@@ -6,10 +6,58 @@ event or ability combos at a fan event, and you leave with a card of your three 
 Entry for the Cloud9 x JetBrains "Sky's The Limit" Hackathon 2026, Category 3 (Event Mini Game).
 
 **Play it: https://keybindrush.vercel.app** (the Arena deck: https://keybindrush.vercel.app/?deck=arena).
-Leave the start screen alone for nine seconds and a demo plays.
+Leave the start screen alone for nine seconds and a demo plays. Nothing to install, no account.
 
-**Status (24 December 2026): work in progress.** Both decks can be played from start to finish in a
-browser. The game has not been played at a real event, and nobody outside the project has tried it yet.
+**No tutorial.** An action's name appears ("Duplicate Line or Selection"). Press its shortcut. If you do not know
+it, the keys light up on the on-screen keyboard after two seconds, and pressing them still scores. So
+a visitor who knows no shortcuts finishes a round, and the round starts with the best-known ones.
+
+**Why a card.** JetBrains publishes its default keymap as a reference card, and its IDEs open it
+from the Help menu. A card lists every shortcut; it cannot tell a visitor which ones their hands do not
+know. Sixty seconds at the keyboard can, and the card they take home on their phone holds only those
+three, with a button to practise them.
+
+## For judges
+
+| What the brief and the criteria ask | Where to look |
+|---|---|
+| A complete playable loop: start, play, clear ending | The live link: any key, a callsign, 60 seconds, a result with a score, a round title and the three prompts to learn |
+| A session under 3 minutes | A round is 60 seconds, with a callsign before it and a result after it |
+| Simple controls, no tutorial | "No tutorial" above. The Arena deck uses eight single keys; on a phone every answer is a tap |
+| Booth-ready: resets cleanly, stays responsive during sustained use | "Real-speed run" in the table below: two hours of play with real key presses, 103 rounds, 0 page errors. A result left alone goes back to the start screen and the demo |
+| A useful gamer skill | Hotkey recall and combo execution under a clock, on a developer's real tool |
+| A local live leaderboard on a second monitor, without Wi-Fi | `board.html` in a second window; "Without a network" below |
+| Use of JetBrains tools | "JetBrains tools used" below, [`docs/junie-tasks.md`](docs/junie-tasks.md) (every Junie prompt, word for word) and [`docs/workflow-story.md`](docs/workflow-story.md) |
+| Potential impact | The game is the sponsor's product: every prompt is read from JetBrains' own keymap files. The staff page downloads the day's scores as CSV and the board names the shortcut the day's visitors knew least |
+
+## JetBrains tools used
+
+- **WebStorm**: the project is a WebStorm project. `.idea/runConfigurations/` holds shared run
+  configurations for the dev server, the build, the deck generator, the type check, all tests, and
+  debugging in the browser. "All Tests" is run from WebStorm's run widget.
+- **JetBrains Air** (inside WebStorm): Junie's sessions show up in its Agent Sessions panel. Since
+  task 7, a task's changes are left uncommitted and gone through in Air's Code Review in WebStorm
+  before they are committed.
+- **Junie** (JetBrains' coding agent, command line, free Lite plan): given fourteen tasks so far: the
+  score export, the take-home card link, key sequences in the round engine, picking the four tap
+  options for a phone, what the small editor shows for each action, the tests for the platform
+  module, the title a round earns, the round engine's once mode for the drill, saving a drill's
+  result with the score, the day's drill summary, the per-prompt counts, the pauses after a
+  timed-out prompt and a wrong key, the practise link from the card, and the deck builder's use
+  of the Windows tables. Each prompt, what Junie changed and what was checked afterwards is
+  in `docs/junie-tasks.md`, and each has its own commit. Junie reads its rules from `.junie/AGENTS.md`.
+- The rest of the code so far was written with Claude Code.
+
+How the two agents and the IDE were used together, and where that went wrong, is in
+[`docs/workflow-story.md`](docs/workflow-story.md).
+
+## Status on 24 December 2026
+
+Both decks can be played from start to finish in a browser. The builder has played it on a Mac and
+on an iPhone, and a script has played it at real speed for two hours. It has not been at a real
+event, and nobody outside the project has played it yet.
+
+## What the game is
 
 - **IDE deck**, for a developer event: an action's name appears and you press its real JetBrains
   shortcut.
@@ -79,64 +127,21 @@ any answer in the deck differs from the keymap files.
 
 ## Which shortcuts a browser lets a page see
 
-A web page does not receive every key press: the browser and the operating system keep some.
-On 24 December 2026, 77 macOS shortcut combinations were sent as real key presses to a page in a
-plain Chromium tab. 71 reached the page. The six that did not:
+A web page does not receive every key press: the browser and the operating system keep some. So each
+shortcut in the deck was sent as a real key press and the page's answer written down, on macOS, on
+Windows (Chrome and Edge) and on Linux (Chrome), in a plain tab, in fullscreen, in an app window and
+with the built game in fullscreen from its own button.
 
-| Shortcut | Who took it |
-|---|---|
-| Cmd+E | a browser extension on the test machine |
-| Ctrl+Tab, Ctrl+Shift+Tab, Cmd+Opt+Left, Cmd+Opt+Right | the browser (tab switching) |
-| Opt+Space | macOS |
-
-The macOS deck uses only shortcuts that were measured as delivered. Shortcuts Chromium reserves in
-an ordinary tab (close tab, new tab, new window and the like) are marked so the game offers them only
-in an app window or fullscreen, where Chromium's source says they are handed to the page.
-The same day, all 71 single-press shortcuts that the deck's actions have in the Windows keymap were
-sent to a plain tab on Windows Server 2025 (a GitHub-hosted machine), once in Chrome 159 and once in
-Edge 159. The key events were sent by Windows' own input call (`SendInput`), not typed on a keyboard.
-67 reached the page in each browser. The four that did not are the same in both:
-
-| Shortcut | What was seen | The browser's own use of it |
+| Where | Plain tab | Game in fullscreen |
 |---|---|---|
-| Ctrl+N, Ctrl+Shift+N | the page got nothing | new window, new private window |
-| Ctrl+W, Ctrl+Shift+W | the page got nothing | close tab, close window |
+| macOS, Chromium | 71 of 77 combinations | not measured |
+| Windows, Chrome 159 and Edge 159 | 67 of 71 | 71 of 71 |
+| Linux, Chrome 159 | 66 of 71 | 70 of 71 |
 
-A second run the same day gave the same four. Then the page was put in fullscreen the way the
-game's Fullscreen button does it (`requestFullscreen` from a click), once with Keyboard Lock and
-once without: all 71 reached the page in both browsers, those four included, and the page stayed in
-fullscreen. So on Windows the game's fullscreen is enough for the five prompts it holds back from an
-ordinary tab; Keyboard Lock was not needed for any shortcut in the deck.
-
-Two more modes were measured the same way. In an app window (the browser's `--app` switch, the kind
-of window an installed web app gets) all 71 reached the page in both browsers. And the built game
-itself was served as it is, put in fullscreen by a real click on its own Fullscreen button, and sent
-the same 71: all arrived in both browsers. The first such run needed a second try for one shortcut:
-Shift+F10, the answer to "Run", had opened the browser's context menu on a screen outside a round,
-and the menu swallowed the next key. The game now refuses the browser's context menu; in the run
-after that change every shortcut arrived on the first try.
-
-Linux uses the same keymap. Chrome 159 on Linux (a GitHub-hosted Ubuntu machine, a virtual display,
-keys sent through X11, a window manager set to take no shortcuts) gave the same picture with one
-difference: Ctrl+Alt+F7 (Show Usages) never reached the page in any mode. Ctrl+Alt with a function
-key switches consoles on Linux, and the page got only Ctrl and Alt. The game leaves that prompt out
-on Linux. In a plain tab 66 of 71 arrived (the browser's four, and Ctrl+Alt+F7); in fullscreen, in
-an app window and with the game itself in fullscreen, 70 of 71. A desktop such as GNOME or KDE keeps
-further shortcuts for itself; none was measured.
-
-The Windows deck now asks in an ordinary tab only for shortcuts measured as delivered in both
-browsers. Shortcuts Chromium reserves stay marked for an app window or fullscreen (an installed app
-window was not measured) even where one was
-measured as delivered: Ctrl+Shift+T (reopen closed tab) reached the page only because the newly
-opened test browser had no closed tab. Three Windows shortcuts are left out for reasons a
-measurement cannot settle (Alt+Insert: many keyboards have no Insert key; Ctrl+Alt+Left and
-Ctrl+Alt+Right: some graphics drivers rotate the display). The deck did not change: every prompt it
-already had was measured as delivered.
-
-To repeat the measurements, start the "Key delivery on Windows" workflow on GitHub (it covers Linux
-too); each job prints its table. What they do not cover: a physical keyboard, a laptop's Fn layer, a
-full Linux desktop, and programs on a booth machine that take shortcuts for themselves, which is
-what the staff page's keyboard check is for.
+The deck asks only for shortcuts measured as delivered where the game offers them, and a test fails
+if that stops being true. The Windows and Linux keys were sent by software on GitHub-hosted
+machines, not typed on a keyboard. Method, the shortcuts that did not arrive and the limits are in
+[`docs/key-delivery.md`](docs/key-delivery.md).
 
 ## Run it
 
@@ -153,27 +158,6 @@ pnpm typecheck
 Settings for a machine are saved on the staff page. The address can override them for one visit:
 `?deck=ide` or `arena`, `?keymap=mac` or `win`, `?seconds=60`, `?lives=3` (0 turns lives off), `?fkeys=0` to leave out F-key
 shortcuts, `?nav=1` if the keyboard has Delete/Home/End keys, `?mute=1`, `?drill=0` for no drill after the round, `?touch=1` to try the phone version on a computer. `?soak=300` runs the soak test with that many rounds and shows a report at the end.
-
-## JetBrains tools used so far
-
-- **WebStorm**: the project is a WebStorm project. `.idea/runConfigurations/` holds shared run
-  configurations for the dev server, the build, the deck generator, the type check, all tests, and
-  debugging in the browser. "All Tests" is run from WebStorm's run widget.
-- **JetBrains Air** (inside WebStorm): Junie's sessions show up in its Agent Sessions panel. Since
-  task 7, a task's changes are left uncommitted and gone through in Air's Code Review in WebStorm
-  before they are committed.
-- **Junie** (JetBrains' coding agent, command line, free Lite plan): given fourteen tasks so far: the
-  score export, the take-home card link, key sequences in the round engine, picking the four tap
-  options for a phone, what the small editor shows for each action, the tests for the platform
-  module, the title a round earns, the round engine's once mode for the drill, saving a drill's
-  result with the score, the day's drill summary, the per-prompt counts, the pauses after a
-  timed-out prompt and a wrong key, the practise link from the card, and the deck builder's use
-  of the Windows tables. Each prompt, what Junie changed and what was checked afterwards is
-  in `docs/junie-tasks.md`, and each has its own commit. Junie reads its rules from `.junie/AGENTS.md`.
-- The rest of the code so far was written with Claude Code.
-
-How the two agents and the IDE were used together, and where that went wrong, is in
-[`docs/workflow-story.md`](docs/workflow-story.md).
 
 ## Licence
 
