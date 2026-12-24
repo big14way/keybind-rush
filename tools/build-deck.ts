@@ -22,7 +22,8 @@ export interface CuratedAction {
 
 export interface DeliveryTable {
   platform: Platform;
-  results: Record<string, 'delivered' | 'browser' | 'os' | 'extension'>;
+  results: Record<string, 'delivered' | 'taken' | 'browser' | 'os' | 'extension'>;
+  browser?: string;
   neverSent?: Record<string, string>;
 }
 
@@ -92,11 +93,45 @@ interface Verdict {
   reason?: string;
 }
 
-function judge(keystroke: Keystroke, platform: Platform, delivery: Map<Keystroke, string>): Verdict {
+interface NormalizedDeliveryTable {
+  results: Map<Keystroke, DeliveryTable['results'][string]>;
+  browser?: string;
+}
+
+function judgeWindows(keystroke: Keystroke, delivery: NormalizedDeliveryTable[]): Verdict {
+  const blocked = systemBlock(keystroke, 'win');
+  if (blocked) return { reason: blocked };
+
+  const reserved = BROWSER_RESERVED.win.includes(keystroke);
+  if (delivery.length === 0) return reserved ? { reach: 'app' } : { reach: 'tab' };
+
+  const listed = delivery.flatMap((table) => {
+    const result = table.results.get(keystroke);
+    return result === undefined ? [] : [{ table, result }];
+  });
+  if (listed.length > 0 && listed.every(({ result }) => result === 'delivered')) return { reach: 'tab' };
+
+  const taken = listed.filter(({ result }) => result === 'taken');
+  if (taken.length > 0 && reserved) return { reach: 'app' };
+  if (taken.length > 0) {
+    const names = taken.map(({ table }) => table.browser?.split(',')[0]?.trim() || 'the browser').join(' and ');
+    return { reason: `measured: ${names} on Windows acted on it and the page got nothing` };
+  }
+  if (listed.length === 0 && reserved) return { reach: 'app' };
+  return { reason: 'not measured yet on Windows' };
+}
+
+function judge(
+  keystroke: Keystroke,
+  platform: Platform,
+  delivery: Map<Keystroke, string>,
+  winDelivery: NormalizedDeliveryTable[],
+): Verdict {
+  if (platform === 'win') return judgeWindows(keystroke, winDelivery);
+
   const blocked = systemBlock(keystroke, platform);
   if (blocked) return { reason: blocked };
   if (BROWSER_RESERVED[platform].includes(keystroke)) return { reach: 'app' };
-  if (platform === 'win') return { reach: 'tab' };
   const measured = delivery.get(keystroke);
   if (measured === 'delivered') return { reach: 'tab' };
   if (measured) return { reason: DELIVERY_REASON[measured] ?? measured };
@@ -109,11 +144,19 @@ export function buildIdeDeck(input: {
   mac: Keymap;
   names: Map<string, string>;
   macDelivery: DeliveryTable;
+  winDelivery?: DeliveryTable[];
 }): BuiltDeck {
   const delivery = new Map<Keystroke, string>();
   for (const [keystroke, result] of Object.entries(input.macDelivery.results)) {
     delivery.set(normaliseKeystroke(keystroke), result);
   }
+  const winDelivery = (input.winDelivery ?? []).map((table) => {
+    const results = new Map<Keystroke, DeliveryTable['results'][string]>();
+    for (const [keystroke, result] of Object.entries(table.results)) {
+      results.set(normaliseKeystroke(keystroke), result);
+    }
+    return { results, browser: table.browser };
+  });
 
   const entries: Record<Platform, DeckEntry[]> = { mac: [], win: [] };
   const excluded: Excluded[] = [];
@@ -139,7 +182,7 @@ export function buildIdeDeck(input: {
           usable.push({ binding, reach: 'tab' });
           continue;
         }
-        const verdict = judge(shortcut.first, platform, delivery);
+        const verdict = judge(shortcut.first, platform, delivery, winDelivery);
         if (verdict.reach) usable.push({ binding, reach: verdict.reach });
         else reasons.push(`${shortcut.first}: ${verdict.reason}`);
       }
