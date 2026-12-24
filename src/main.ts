@@ -34,6 +34,43 @@ const blocked = new Set(settings.blocked);
 const deck = DECKS[settings.deck];
 const DECK_ID = deck.id;
 const abilityByCode = new Map(deck.kit.map((ability) => [ability.code, ability]));
+// ---------------------------------------------------------------------------------------------
+// Soak test: ?soak=300 has a bot play that many rounds back to back on its own fast clock,
+// through the play and result screens, and then reports what grew. Scores go to memory, never
+// to this machine's real board.
+// ---------------------------------------------------------------------------------------------
+
+interface SoakSample {
+  round: number;
+  nodes: number;
+  heapMb: number | null;
+  rows: number;
+}
+
+const soak = query.has('soak')
+  ? {
+      rounds: Math.min(5000, Math.max(1, Math.floor(Number(query.get('soak'))) || 300)),
+      done: 0,
+      errors: 0,
+      samples: [] as SoakSample[],
+      startedAt: Date.now(),
+      realMs: 0,
+      playMinutes: 0,
+      finished: false,
+    }
+  : null;
+const SOAK_STEP_MS = 250;
+let virtualNow = 0;
+/** The time the round engine is given: the real clock, or the soak test's fast one. */
+const clock = (): number => (soak ? virtualNow : performance.now());
+
+function memoryStorage(): Pick<Storage, 'getItem' | 'setItem'> {
+  const data = new Map<string, string>();
+  return { getItem: (key) => data.get(key) ?? null, setItem: (key, value) => void data.set(key, value) };
+}
+const scoreStorage = soak ? memoryStorage() : localStorage;
+if (soak) window.addEventListener('error', () => (soak.errors += 1));
+
 const RESULT_IDLE_MS = 30_000;
 const NAME_IDLE_MS = 30_000;
 /** A start screen nobody touches plays a short demo, then comes back. */
@@ -48,12 +85,14 @@ const app = document.getElementById('app') as HTMLElement;
 const sound = createSound();
 sound.muted = settings.mute;
 const reader = new InputReader();
-const link = openLiveLink();
+const realLink = openLiveLink();
+// The soak test must not make a real board flicker.
+const link = soak ? { ...realLink, send: () => undefined } : realLink;
 let lastLiveSent = 0;
 let keyboard: OnScreenKeyboard | null = null;
 
 let screen: Screen = 'attract';
-let screenSince = performance.now();
+let screenSince = clock();
 let callsign = '';
 let round: Round | null = null;
 let lastSummary: RoundSummary | null = null;
@@ -127,10 +166,10 @@ function randomCallsign(): string {
 
 function show(next: Screen): void {
   screen = next;
-  screenSince = performance.now();
+  screenSince = clock();
   // The demo is the play screen with a bot at the keys, so it shares the play screen's layout.
   app.dataset.screen = next === 'demo' ? 'play' : next;
-  sound.muted = settings.mute || next === 'demo';
+  sound.muted = settings.mute || next === 'demo' || soak !== null;
   bot = null;
   keyboard = null;
   hud = null;
@@ -175,7 +214,7 @@ function showAttract(): void {
   }
   show('attract');
   link.send({ type: 'idle' });
-  const best = dayBoard(loadScores(), Date.now(), loadLocks(), DECK_ID).rows.slice(0, 5);
+  const best = dayBoard(loadScores(scoreStorage), Date.now(), loadLocks(), DECK_ID).rows.slice(0, 5);
   const count = entriesForThisMachine().length;
   const fullscreen = el('button', { class: 'ghost', type: 'button' }, 'Fullscreen');
   fullscreen.addEventListener('click', () => {
@@ -326,9 +365,9 @@ function showPlay(demo = false): void {
     lives: demo ? 0 : settings.lives,
     seed: (demo ? null : settings.seed) ?? (Math.random() * 2 ** 31) | 0,
   });
-  if (demo) bot = { dueAt: 0 };
+  if (demo || soak) bot = { dueAt: 0 };
   renderLives();
-  handle(round.start(performance.now()));
+  handle(round.start(clock()));
 }
 
 function showResult(summary: RoundSummary): void {
@@ -344,7 +383,7 @@ function showResult(summary: RoundSummary): void {
     platform,
     at: Date.now(),
   };
-  const board = dayBoard(saveScore(row), row.at, loadLocks(), DECK_ID);
+  const board = dayBoard(saveScore(row, scoreStorage), row.at, loadLocks(), DECK_ID);
   const todays = board.rows;
   link.send({ type: 'score', row });
   const place = todays.findIndex((r) => r.id === row.id) + 1;
@@ -482,7 +521,7 @@ function handle(events: RoundEvent[]): void {
         keyboard.hint([]);
         reader.reset();
         // The demo's player is quick most of the time and now and then waits for the hint.
-        if (bot) bot.dueAt = performance.now() + (Math.random() < 0.25 ? 2_700 : 800 + Math.random() * 700);
+        if (bot) bot.dueAt = clock() + (Math.random() < 0.25 ? 2_700 : 800 + Math.random() * 700);
         break;
       case 'hint':
         answerLine(wrongOnPrompt ? 'bad' : 'note', wrongOnPrompt ? 'Not that one. Press' : 'Press', capElements(event.entry.keys, 'is-hint'));
@@ -531,6 +570,7 @@ function handle(events: RoundEvent[]): void {
       case 'over':
         if (screen === 'demo') showAttract();
         else if (round) showResult(round.summary());
+        if (soak) soakRoundDone();
         return;
     }
   }
@@ -541,7 +581,7 @@ function handle(events: RoundEvent[]): void {
 // ---------------------------------------------------------------------------------------------
 
 function onKeyDown(event: KeyboardEvent): void {
-  const now = performance.now();
+  const now = clock();
   keyboard?.press(event.code, true);
 
   if (screen === 'play') {
@@ -635,7 +675,7 @@ window.addEventListener('blur', () => keyboard?.releaseAll());
 
 // A stray "close tab" during a round should ask first instead of losing the player's run.
 window.addEventListener('beforeunload', (event) => {
-  if (screen === 'play') event.preventDefault();
+  if (screen === 'play' && !soak) event.preventDefault();
 });
 
 // ---------------------------------------------------------------------------------------------
@@ -646,7 +686,15 @@ function botPlays(now: number): void {
   const current = round?.current;
   if (!bot || !round || !current || !keyboard || now < bot.dueAt) return;
   const keys = current.entry.keys;
+  // The soak test's bot also gets things wrong, so the wrong-press and out-of-lives paths run too.
+  if (soak && Math.random() < 0.08) {
+    bot.dueAt = now + 500;
+    handle(round.attempt({ kind: 'chord', code: 'F24', meta: false, ctrl: false, alt: false, shift: false }, now));
+    return;
+  }
   const flash = (codes: string[]) => {
+    // No lit keys in the soak test: thousands of pending timers would be the test's own leak.
+    if (soak) return;
     const board = keyboard;
     codes.forEach((code) => board?.press(code, true));
     window.setTimeout(() => codes.forEach((code) => board?.press(code, false)), 220);
@@ -663,15 +711,59 @@ function botPlays(now: number): void {
   }
 }
 
+function soakRoundDone(): void {
+  if (!soak) return;
+  soak.done += 1;
+  const memory = (performance as Performance & { memory?: { usedJSHeapSize: number } }).memory;
+  soak.samples.push({
+    round: soak.done,
+    nodes: document.getElementsByTagName('*').length,
+    heapMb: memory ? Math.round((memory.usedJSHeapSize / 1_048_576) * 10) / 10 : null,
+    rows: loadScores(scoreStorage).length,
+  });
+  if (soak.done < soak.rounds) return;
+
+  soak.finished = true;
+  soak.realMs = Date.now() - soak.startedAt;
+  soak.playMinutes = Math.round(virtualNow / 60_000);
+  bot = null;
+  const first = soak.samples[0] as SoakSample;
+  const last = soak.samples[soak.samples.length - 1] as SoakSample;
+  const most = (pick: (sample: SoakSample) => number | null) => Math.max(...soak.samples.map((sample) => pick(sample) ?? 0));
+  const line = (label: string, value: string) => el('li', {}, el('span', { class: 'learn-name' }, label), el('span', { class: 'learn-how' }, value));
+  show('result');
+  app.append(
+    header(),
+    el(
+      'section',
+      { class: 'result' },
+      el('p', { class: 'eyebrow' }, 'Soak test finished'),
+      el('h1', {}, `${soak.done} rounds, ${soak.errors} errors`),
+      el(
+        'ol',
+        { class: 'learn' },
+        line('Play time covered', `${Math.round(virtualNow / 60_000)} minutes on the game's clock`),
+        line('Real time taken', `${Math.round(soak.realMs / 1000)} s`),
+        line('Elements on the result screen', `first ${first.nodes}, last ${last.nodes}, most ${most((s) => s.nodes)}`),
+        line(
+          'Memory in use (browser estimate)',
+          first.heapMb === null ? 'not reported by this browser' : `first ${first.heapMb} MB, last ${last.heapMb} MB, most ${most((s) => s.heapMb)} MB`,
+        ),
+        line('Scores kept, in memory only', String(last.rows)),
+      ),
+    ),
+  );
+}
+
 // ---------------------------------------------------------------------------------------------
 // Frame loop
 // ---------------------------------------------------------------------------------------------
 
-function frame(): void {
-  const now = performance.now();
+function step(): void {
+  const now = clock();
   if ((screen === 'play' || screen === 'demo') && round && hud) {
     handle(round.tick(now));
-    if (screen === 'demo') botPlays(now);
+    if (bot) botPlays(now);
     if ((screen === 'play' || screen === 'demo') && hud) {
       const left = round.timeLeft(now);
       hud.timeText.textContent = String(Math.ceil(left / 1000));
@@ -692,6 +784,9 @@ function frame(): void {
         });
       }
     }
+  } else if (soak) {
+    // The result screen stays up for one step, then the next round starts with no countdown.
+    if (screen === 'result' && !soak.finished) showPlay();
   } else if (screen === 'result' && now - screenSince > RESULT_IDLE_MS) {
     showAttract();
   } else if (screen === 'name' && now - screenSince > NAME_IDLE_MS) {
@@ -700,20 +795,55 @@ function frame(): void {
   } else if (screen === 'attract' && now - screenSince > DEMO_AFTER_MS && document.visibilityState === 'visible') {
     showPlay(true);
   }
+}
+
+function frame(): void {
+  step();
   requestAnimationFrame(frame);
+}
+
+/**
+ * The soak test does not wait for the screen: it moves its own clock a quarter of a second at a
+ * time and runs as many steps as fit in a few milliseconds, so it also works in a window that is
+ * behind other windows, where browsers slow drawing down.
+ */
+function soakLoop(): void {
+  if (!soak) return;
+  const channel = new MessageChannel();
+  channel.port1.onmessage = () => {
+    const until = performance.now() + 6;
+    while (!soak.finished && performance.now() < until) {
+      virtualNow += SOAK_STEP_MS;
+      step();
+    }
+    if (!soak.finished) channel.port2.postMessage(0);
+  };
+  channel.port2.postMessage(0);
 }
 
 // Exposed for the end-to-end tests and the soak test; not used by the game itself.
 declare global {
   interface Window {
-    keybindRush: { screen: () => Screen; summary: () => RoundSummary | null; current: () => DeckEntry | null };
+    keybindRush: {
+      screen: () => Screen;
+      summary: () => RoundSummary | null;
+      current: () => DeckEntry | null;
+      soak: () => typeof soak;
+    };
   }
 }
 window.keybindRush = {
   screen: () => screen,
   summary: () => lastSummary,
   current: () => round?.current?.entry ?? null,
+  soak: () => soak,
 };
 
-showAttract();
-requestAnimationFrame(frame);
+if (soak) {
+  callsign = 'SOAK';
+  showPlay();
+  soakLoop();
+} else {
+  showAttract();
+  requestAnimationFrame(frame);
+}

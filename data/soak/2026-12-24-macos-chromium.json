@@ -1,0 +1,28 @@
+{
+  "date": "2026-12-24",
+  "machine": "macOS, Brave (Chromium 158), development server on the same machine",
+  "how": "Opened /?soak=1000 and /?soak=1000&deck=arena. A bot plays 1000 rounds back to back through the play and result screens on the game's own clock (a quarter of a second per step), answering through the same round engine as a person and getting about 8% of presses wrong. Scores are kept in memory. Not covered: the start, callsign and countdown screens, painting every frame, sound, and real elapsed hours.",
+  "memoryNote": "heapMb is the browser's own estimate (performance.memory), which is coarse and includes garbage not yet collected.",
+  "runs": [
+    {
+      "deck": "ide",
+      "rounds": 1000,
+      "errors": 0,
+      "playMinutesOnGameClock": 768,
+      "realSeconds": 32,
+      "elements": { "first": 76, "round250": 102, "round500": 106, "round750": 103, "last": 103, "most": 109 },
+      "heapMb": { "first": 87, "round250": 37, "round500": 36, "round750": 39.9, "last": 37.5, "most": 87 },
+      "scoresKept": 1000
+    },
+    {
+      "deck": "arena",
+      "rounds": 1000,
+      "errors": 0,
+      "playMinutesOnGameClock": 586,
+      "realSeconds": 5,
+      "elements": { "first": 71, "round250": 99, "round500": 97, "round750": 97, "last": 97, "most": 109 },
+      "heapMb": { "first": 82.5, "round250": 51.7, "round500": 52.9, "round750": 53, "last": 67.6, "most": 83 },
+      "scoresKept": 1000
+    }
+  ]
+}

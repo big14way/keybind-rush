@@ -29,8 +29,8 @@ Four pages:
 - the take-home card (`card.html`): opened on a phone from the QR code, it shows the player's three
   prompts and stores nothing.
 
-Not done yet: scanning the QR codes with a real phone, a long unattended run to look for slowdowns, and
-measuring which shortcuts reach the game on Windows.
+Not done yet: scanning the QR codes with a real phone, an unattended run over real hours, and measuring
+which shortcuts reach the game on Windows.
 
 ## What exists today
 
@@ -46,6 +46,7 @@ measuring which shortcuts reach the game on Windows.
 | Staff page: setup, CSV download, closing the board, keyboard check | `staff.html`, `src/staff.ts`, `src/settings.ts`, `src/store.ts` | Works; checked by hand in Chromium. The keyboard check was tried with scripted key presses only |
 | QR codes, read back in tests by a separate QR reader | `src/ui/qr.ts`, `tests/qr.test.ts` | Tested; not yet scanned with a phone |
 | Take-home card page and its link format | `card.html`, `src/card.ts`, `src/card-link.ts` | Works on the public address; not yet opened from a phone |
+| Soak test: 1,000 rounds per deck by a bot, 0 errors, element count flat (never above 109), memory estimate not growing | `/?soak=1000`, `data/soak/` | Run on 24 December 2026 on macOS; a fast clock, not real hours |
 | Key-delivery table for macOS | `data/delivery/macos-chromium.json` | 77 combinations measured |
 
 ## Where the shortcuts come from
@@ -86,7 +87,7 @@ pnpm typecheck
 
 Settings for a machine are saved on the staff page. The address can override them for one visit:
 `?deck=ide` or `arena`, `?keymap=mac` or `win`, `?seconds=60`, `?lives=3` (0 turns lives off), `?fkeys=0` to leave out F-key
-shortcuts, `?nav=1` if the keyboard has Delete/Home/End keys, `?mute=1`.
+shortcuts, `?nav=1` if the keyboard has Delete/Home/End keys, `?mute=1`. `?soak=300` runs the soak test with that many rounds and shows a report at the end.
 
 ## JetBrains tools used so far
 
