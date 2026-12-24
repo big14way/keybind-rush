@@ -206,3 +206,45 @@ Prompt:
 > Pass fake objects as the argument; do not touch the real `navigator`.
 >
 > Follow .junie/AGENTS.md. Finish only when 'pnpm test' and 'pnpm typecheck' both pass (if typecheck fails only in a file you did not touch, say so and stop). Do not commit.
+
+## 7. A title for the round (24 December 2026)
+
+- Session: `session-261224-120310-1vxb`, model `junie-lite/gpt-6-luna` (free Junie Lite plan), 34 model calls. Started from the command line; the session is listed in WebStorm under Agent Sessions (JetBrains Air).
+- Files it created: `src/rank.ts`, `tests/rank.test.ts`. Nothing else.
+- Checked afterwards: before committing, the uncommitted changes were gone through file by file in WebStorm, in JetBrains Air's Code Review opened from the Agent Sessions panel. WebStorm put a warning mark on the import of `decks/index.ts` in both new files and nothing else; the whole project writes that import the same way, so it stays. The code was also read against the prompt; `pnpm test` (178 tests) and `pnpm typecheck` pass. Committed unchanged.
+- The result screen's use of it (`src/main.ts`, `src/ui/styles.css`) was not written by Junie.
+
+Prompt:
+
+> Create src/rank.ts and tests/rank.test.ts. The result screen will show the player a title for the round, based only on how many prompts they answered from memory (without the hint), so the title is about what their hands know and not about speed. No DOM, no timers, no randomness.
+>
+> import type { DeckId } from './decks/index.ts';
+>
+> export interface Rank {
+>   /** 0 is the lowest of five levels, 4 the highest. */
+>   level: 0 | 1 | 2 | 3 | 4;
+>   title: string;
+>   /** How many more answers from memory reach the next level in a round of this length; null at the top level. */
+>   toNext: number | null;
+>   /** The next level's title; null at the top level. */
+>   nextTitle: string | null;
+> }
+> export const RANK_TITLES: Record<DeckId, readonly [string, string, string, string, string]>
+> export function rankFor(deck: DeckId, fromMemory: number, seconds: number): Rank
+>
+> Titles, lowest to highest, exactly:
+> - 'ide':   'Mouse Regular', 'Hint Reader', 'Shortcut Learner', 'Keyboard Regular', 'Keymap Native'
+> - 'arena': 'Fresh Spawn', 'Key Finder', 'Combo Learner', 'Combo Regular', 'Kit Master'
+>
+> Levels are set for a 60-second round and scale with the round length. The number of answers from memory needed for levels 1 to 4 in a 60-second round is 1, 5, 10 and 16. For another length, each threshold is Math.max(1, Math.ceil(threshold * seconds / 60)), and after that each threshold must be at least one more than the one below it (so in a very short round the four thresholds are still four different numbers, for example 1, 2, 3, 4 for a 5-second round). A player is at the highest level whose threshold they have reached; below the first threshold they are at level 0.
+>
+> Inputs that make no sense are cleaned, not thrown on: fromMemory is floored and anything below 0 or not a finite number counts as 0; seconds that is not a finite number or is below 1 counts as 60.
+>
+> toNext is the next level's threshold minus the cleaned fromMemory (always at least 1); at level 4 toNext and nextTitle are null.
+>
+> Examples for 60 seconds: 0 -> level 0, toNext 1; 1 -> level 1, toNext 4; 4 -> level 1, toNext 1; 5 -> level 2; 9 -> level 2, toNext 1; 10 -> level 3; 15 -> level 3, toNext 1; 16 and 40 -> level 4, toNext null.
+> Examples for 30 seconds: thresholds 1, 3, 5, 8. For 90 seconds: 2, 8, 15, 24. For 15 seconds: 1, 2, 3, 4.
+>
+> Tests: every example above for both decks (titles included, and nextTitle); the 30, 90, 15 and 5 second thresholds checked at each boundary (one below and exactly on); cleaned inputs (NaN, -3, 2.9, Infinity for fromMemory; NaN, 0, -5 for seconds); that level never goes down as fromMemory goes up from 0 to 40 for round lengths 5, 15, 30, 45, 60, 90 and 120; that the five titles of a deck are all different; that RANK_TITLES has an entry for every key of DECKS in src/decks/index.ts.
+>
+> Follow .junie/AGENTS.md. Do not change any other file. Finish only when 'pnpm test' and 'pnpm typecheck' both pass (if typecheck fails only in a file you did not touch, say so and stop). Do not commit.
