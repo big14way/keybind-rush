@@ -1,0 +1,109 @@
+// The second screen: today's scores in large type, who is playing now, and how many have played.
+// Open it in another window of the same browser as the game and drag it to the second monitor.
+
+import { type LiveState, openLiveLink } from './live.ts';
+import { dayOf, loadScores, ranked, type ScoreRow, today } from './store.ts';
+import { clear, el } from './ui/dom.ts';
+
+const query = new URLSearchParams(location.search);
+const ROWS = Math.min(20, Math.max(3, Number(query.get('rows')) || 8));
+/** How often the board re-reads storage even if no message arrived. */
+const REFRESH_MS = Math.min(60_000, Math.max(1_000, (Number(query.get('refresh')) || 5) * 1000));
+const LIVE_STALE_MS = 4_000;
+const FLASH_MS = 6_000;
+
+const root = document.getElementById('board') as HTMLElement;
+const link = openLiveLink();
+
+let live: LiveState | null = null;
+let liveAt = 0;
+let lastRowId: string | null = null;
+let lastRowAt = 0;
+let signature = '';
+
+const number = (value: number) => value.toLocaleString('en-US');
+
+function row(score: ScoreRow, rank: number): HTMLElement {
+  const fresh = score.id === lastRowId && Date.now() - lastRowAt < FLASH_MS;
+  return el(
+    'li',
+    { class: `b-row${rank === 1 ? ' is-first' : ''}${fresh ? ' is-fresh' : ''}` },
+    el('span', { class: 'b-rank' }, String(rank)),
+    el('span', { class: 'b-name' }, score.name),
+    el('span', { class: 'b-hits' }, `${score.hits} from memory`),
+    el('span', { class: 'b-score' }, number(score.score)),
+  );
+}
+
+function render(): void {
+  const now = Date.now();
+  const all = loadScores();
+  const todays = ranked(today(all, now));
+  const best = ranked(all)[0];
+  const liveNow = live && performance.now() - liveAt < LIVE_STALE_MS ? live : null;
+
+  // Skip the DOM work when nothing visible changed.
+  const next = JSON.stringify([todays.slice(0, ROWS).map((r) => r.id), all.length, liveNow, lastRowId, dayOf(now)]);
+  if (next === signature) return;
+  signature = next;
+
+  const list = el('ol', { class: 'b-list' });
+  todays.slice(0, ROWS).forEach((score, index) => list.append(row(score, index + 1)));
+  if (todays.length === 0) list.append(el('li', { class: 'b-empty' }, 'No scores yet today. Walk up and set the first one.'));
+
+  const stat = (value: string, label: string) =>
+    el('div', { class: 'b-stat' }, el('span', { class: 'b-stat-value' }, value), el('span', { class: 'b-stat-label' }, label));
+
+  clear(root);
+  root.append(
+    el(
+      'header',
+      { class: 'b-head' },
+      el('div', { class: 'brand' }, el('span', { class: 'brand-mark' }, '⌘'), el('span', { class: 'brand-name' }, 'Keybind Rush')),
+      el('h1', {}, "Today's board"),
+    ),
+    liveNow
+      ? el(
+          'section',
+          { class: 'b-live is-on' },
+          el('span', { class: 'b-live-tag' }, 'Now playing'),
+          el('span', { class: 'b-live-name' }, liveNow.name),
+          el('span', { class: 'b-live-prompt' }, liveNow.prompt),
+          el('span', { class: 'b-live-score' }, number(liveNow.score)),
+          el('span', { class: 'b-live-time' }, `${liveNow.secondsLeft} s`),
+        )
+      : el('section', { class: 'b-live' }, el('span', { class: 'b-live-tag' }, 'Free now'), el('span', { class: 'b-live-prompt' }, '60 seconds. How many shortcuts do your hands know?')),
+    list,
+    el(
+      'footer',
+      { class: 'b-foot' },
+      stat(number(todays.length), 'played today'),
+      stat(number(all.length), 'played in all'),
+      stat(best ? number(best.score) : 'none', best ? `all-time best · ${best.name}` : 'all-time best'),
+    ),
+  );
+}
+
+link.listen((message) => {
+  if (message.type === 'live') {
+    live = message.state;
+    liveAt = performance.now();
+  } else if (message.type === 'idle') {
+    live = null;
+  } else {
+    live = null;
+    lastRowId = message.row.id;
+    lastRowAt = Date.now();
+  }
+  render();
+});
+
+// Storage events cover a game window that cannot reach the channel; the timer covers everything else.
+window.addEventListener('storage', render);
+window.setInterval(render, Math.min(REFRESH_MS, 1_000));
+window.setInterval(() => {
+  signature = '';
+  render();
+}, REFRESH_MS);
+
+render();

@@ -7,8 +7,10 @@ Entry for the Cloud9 x JetBrains "Sky's The Limit" Hackathon 2026, Category 3 (E
 
 **Status (24 December 2026): work in progress.** One deck (IDE shortcuts) can be played from start to
 finish in a browser: start screen, callsign, 60-second round, result with the three shortcuts to learn,
-and today's scores kept on the machine. Not built yet: the second-screen board, the staff panel, the
-take-home card with a QR code, and the Arena deck. The game has not been played at a real event.
+and today's scores kept on the machine. A second window (`board.html`) shows today's scores, who is
+playing now and how many have played; it gets its updates from the game window inside the browser, so it
+needs no server and no network. Not built yet: the staff panel, the take-home card with a QR code, and
+the Arena deck. The game has not been played at a real event.
 
 ## What exists today
 
@@ -18,6 +20,7 @@ take-home card with a QR code, and the Arena deck. The game has not been played 
 | Deck generator | `tools/` | Reads JetBrains' own keymap files; nothing is typed by hand |
 | Round engine: prompts, hints, lives, streaks, scoring | `src/engine/` | Tested |
 | Play screen with an on-screen keyboard that lights the answer | `src/main.ts`, `src/ui/` | Works; checked by hand in Chromium |
+| Board for a second screen: today's scores, now playing, player counts | `board.html`, `src/board.ts`, `src/live.ts` | Works; checked by hand with two tabs in Chromium |
 | Key-delivery table for macOS | `data/delivery/macos-chromium.json` | 77 combinations measured |
 
 ## Where the shortcuts come from
@@ -51,7 +54,7 @@ Needs Node 22.18 or newer and pnpm.
 ```sh
 pnpm install
 pnpm dev         # play at the address it prints
-pnpm test        # 51 tests
+pnpm test        # 56 tests
 pnpm deck        # regenerate the deck from the keymap files
 pnpm typecheck
 ```

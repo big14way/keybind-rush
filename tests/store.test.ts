@@ -1,0 +1,48 @@
+import { describe, expect, it } from 'vitest';
+import { dayOf, loadScores, ranked, saveScore, type ScoreRow, today } from '../src/store.ts';
+
+function memoryStorage(initial: Record<string, string> = {}) {
+  const data = new Map(Object.entries(initial));
+  return {
+    getItem: (key: string) => data.get(key) ?? null,
+    setItem: (key: string, value: string) => void data.set(key, value),
+  };
+}
+
+const row = (id: string, score: number, at: number): ScoreRow => ({
+  id, name: id.toUpperCase(), score, hits: 1, hinted: 0, medianMs: 900, bestStreak: 1, deck: 'ide', platform: 'mac', at,
+});
+
+const noon = new Date(2026, 11, 24, 12, 0, 0).getTime();
+const yesterday = new Date(2026, 11, 23, 23, 59, 0).getTime();
+
+describe('score store', () => {
+  it('starts empty and survives broken data', () => {
+    expect(loadScores(memoryStorage())).toEqual([]);
+    expect(loadScores(memoryStorage({ 'keybind-rush.scores.v1': '{not json' }))).toEqual([]);
+    expect(loadScores(memoryStorage({ 'keybind-rush.scores.v1': '"a string"' }))).toEqual([]);
+  });
+
+  it('keeps every score: there is no cap on entries', () => {
+    const storage = memoryStorage();
+    for (let i = 0; i < 250; i++) saveScore(row(`p${i}`, i, noon + i), storage);
+    expect(loadScores(storage)).toHaveLength(250);
+  });
+
+  it('still returns the rows when the browser refuses to store them', () => {
+    const storage = { getItem: () => null, setItem: () => { throw new Error('quota'); } };
+    expect(saveScore(row('a', 10, noon), storage)).toHaveLength(1);
+  });
+
+  it('ranks by score, and the earlier run wins a tie', () => {
+    const rows = [row('late', 500, noon + 5000), row('top', 900, noon), row('early', 500, noon + 1000)];
+    expect(ranked(rows).map((r) => r.id)).toEqual(['top', 'early', 'late']);
+  });
+
+  it("puts only today's runs on today's board, by the machine's own clock", () => {
+    const rows = [row('old', 999, yesterday), row('new', 100, noon)];
+    expect(today(rows, noon).map((r) => r.id)).toEqual(['new']);
+    expect(dayOf(noon)).toBe('2026-12-24');
+    expect(dayOf(yesterday)).toBe('2026-12-23');
+  });
+});

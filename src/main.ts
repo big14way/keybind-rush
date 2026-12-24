@@ -2,6 +2,7 @@ import { IDE_DECK } from './decks/ide.generated.ts';
 import { InputReader } from './engine/input.ts';
 import { type PromptRecord, Round, type RoundEvent, type RoundSummary } from './engine/round.ts';
 import type { Binding, DeckEntry, Platform, Reach } from './engine/types.ts';
+import { openLiveLink } from './live.ts';
 import { detectPlatform, playable } from './platform.ts';
 import { loadScores, ranked, saveScore, type ScoreRow, today } from './store.ts';
 import { clear, el } from './ui/dom.ts';
@@ -48,6 +49,8 @@ const app = document.getElementById('app') as HTMLElement;
 const sound = createSound();
 sound.muted = query.get('mute') === '1';
 const reader = new InputReader();
+const link = openLiveLink();
+let lastLiveSent = 0;
 let keyboard: OnScreenKeyboard | null = null;
 
 let screen: Screen = 'attract';
@@ -161,6 +164,7 @@ function boardList(rows: ScoreRow[], highlightId?: string): HTMLElement {
 
 function showAttract(): void {
   show('attract');
+  link.send({ type: 'idle' });
   const best = ranked(today(loadScores(), Date.now())).slice(0, 5);
   const count = entriesForThisMachine().length;
   const fullscreen = el('button', { class: 'ghost', type: 'button' }, 'Fullscreen');
@@ -291,6 +295,7 @@ function showResult(summary: RoundSummary): void {
     at: Date.now(),
   };
   const todays = ranked(today(saveScore(row), row.at));
+  link.send({ type: 'score', row });
   const place = todays.findIndex((r) => r.id === row.id) + 1;
   show('result');
   lastSummary = summary;
@@ -542,6 +547,20 @@ function frame(): void {
       hud.timeText.textContent = String(Math.ceil(left / 1000));
       hud.timeFill.style.transform = `scaleX(${left / (settings.seconds * 1000)})`;
       hud.timeFill.classList.toggle('is-low', left < 10_000);
+      // Four times a second is plenty for a board people glance at.
+      if (now - lastLiveSent > 250) {
+        lastLiveSent = now;
+        link.send({
+          type: 'live',
+          state: {
+            name: callsign,
+            score: round.score,
+            streak: Number(hud.streak.textContent) || 0,
+            secondsLeft: Math.ceil(left / 1000),
+            prompt: round.current?.entry.name ?? '',
+          },
+        });
+      }
     }
   } else if (screen === 'result' && now - screenSince > RESULT_IDLE_MS) {
     showAttract();
