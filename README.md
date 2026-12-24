@@ -8,14 +8,19 @@ Entry for the Cloud9 x JetBrains "Sky's The Limit" Hackathon 2026, Category 3 (E
 **Play it: https://keybindrush.vercel.app** (the Arena deck: https://keybindrush.vercel.app/?deck=arena).
 Leave the start screen alone for nine seconds and a demo plays. Nothing to install, no account.
 
+![A shortened round of Keybind Rush: prompts, the keys lighting up as a hint, a wrong key, and the result](docs/screens/round.gif)
+
+A shortened round (20 seconds instead of 60), recorded from the game: the first answer waits for
+the hint, one key is wrong, and the result names the three prompts to learn.
+
 **No tutorial.** An action's name appears ("Duplicate Line or Selection"). Press its shortcut. If you do not know
 it, the keys light up on the on-screen keyboard after two seconds, and pressing them still scores. So
 a visitor who knows no shortcuts finishes a round, and the round starts with the best-known ones.
 
 **Why a card.** JetBrains publishes its default keymap as a reference card, and its IDEs open it
-from the Help menu. A card lists every shortcut; it cannot tell a visitor which ones their hands do not
-know. Sixty seconds at the keyboard can, and the card they take home on their phone holds only those
-three, with a button to practise them.
+from the Help menu. Keybind Rush is that card played as a game: every answer is read from the same keymap,
+and after sixty seconds the visitor takes home, on their phone, the three lines of it their hands
+were slowest on, with a button to practise them.
 
 ## For judges
 
@@ -58,6 +63,10 @@ on an iPhone, and a script has played it at real speed for two hours. It has not
 event, and nobody outside the project has played it yet.
 
 ## What the game is
+
+| The hint, two seconds in | The result | The board on a second screen |
+|---|---|---|
+| ![Play screen with the keys of Find in Files lit](docs/screens/play-hint.png) | ![Result screen with a score and three prompts to learn](docs/screens/result.png) | ![Today's board with one score](docs/screens/board.png) |
 
 - **IDE deck**, for a developer event: an action's name appears and you press its real JetBrains
   shortcut.

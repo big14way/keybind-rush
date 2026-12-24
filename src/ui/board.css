@@ -94,7 +94,8 @@
   max-height: calc(var(--u) * 6.4);
   min-height: 0;
   display: grid;
-  grid-template-columns: 3ch minmax(0, 1fr) auto 7ch;
+  /* The score column is sized for six characters ("12,345") at the score's own size. */
+  grid-template-columns: 3ch minmax(0, 1fr) auto calc(var(--u) * 14);
   align-items: center;
   gap: calc(var(--u) * 2.4);
   padding: 0 calc(var(--u) * 2.4);

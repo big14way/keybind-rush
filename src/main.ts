@@ -222,8 +222,36 @@ function randomCallsign(): string {
   return `${pick(CALLSIGN_A)}-${pick(CALLSIGN_B)}`;
 }
 
+/**
+ * Shrinks the result block until it fits its area. Three long prompt descriptions can make it
+ * taller than the screen, and a centred block that is too tall slides up under the logo.
+ */
+function fitResult(): void {
+  const block = app.querySelector<HTMLElement>('.result');
+  if (!block) return;
+  block.style.removeProperty('--u');
+  // An upright phone scrolls instead.
+  if (matchMedia('(max-aspect-ratio: 4/5)').matches) return;
+  const probe = el('div', {});
+  probe.style.cssText = 'position:absolute;visibility:hidden;width:calc(var(--u) * 100)';
+  block.append(probe);
+  let unit = probe.getBoundingClientRect().width / 100;
+  probe.remove();
+  for (let pass = 0; pass < 3 && unit > 0; pass += 1) {
+    const first = block.firstElementChild;
+    const last = block.lastElementChild;
+    if (!first || !last) return;
+    const content = last.getBoundingClientRect().bottom - first.getBoundingClientRect().top;
+    const area = block.clientHeight;
+    if (area <= 0 || content <= area) return;
+    unit = Math.max(unit * 0.7, Math.floor(unit * (area / content) * 100) / 100);
+    block.style.setProperty('--u', `${unit}px`);
+  }
+}
+
 function show(next: Screen): void {
   screen = next;
+  if (next === 'result') requestAnimationFrame(fitResult);
   screenSince = clock();
   // The demo is the play screen with a bot at the keys, so it shares the play screen's layout.
   // The practice start is laid out like the callsign screen: one centred block.
@@ -1016,6 +1044,9 @@ window.addEventListener('blur', () => keyboard?.releaseAll());
 // The browser's own menu has no place in the game. Shift+F10, the answer to "Run" on Windows, opens
 // it when the press lands outside a round, and the open menu then swallows the next key.
 window.addEventListener('contextmenu', (event) => event.preventDefault());
+window.addEventListener('resize', () => {
+  if (screen === 'result') fitResult();
+});
 
 // A stray "close tab" during a round should ask first instead of losing the player's run.
 window.addEventListener('beforeunload', (event) => {
