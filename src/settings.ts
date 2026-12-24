@@ -19,6 +19,11 @@ export interface BoothSettings {
   signupUrl: string;
   /** The words next to that QR code. */
   signupLabel: string;
+  /**
+   * The public address of this game, for the take-home card's QR code. Needed only when the booth
+   * machine runs the game from its own disk or localhost, which a phone cannot open.
+   */
+  publicUrl: string;
   /** Action ids that staff found do not reach the game on this machine. */
   blocked: string[];
 }
@@ -34,6 +39,7 @@ export const DEFAULT_SETTINGS: BoothSettings = {
   mute: false,
   signupUrl: '',
   signupLabel: 'Scan to sign up',
+  publicUrl: '',
   blocked: [],
 };
 
@@ -76,6 +82,7 @@ export function cleanSettings(input: unknown): BoothSettings {
     mute: flag(raw.mute, d.mute),
     signupUrl: cleanUrl(raw.signupUrl),
     signupLabel: text(raw.signupLabel, LIMITS.signupLabel, d.signupLabel) || d.signupLabel,
+    publicUrl: cleanUrl(raw.publicUrl),
     blocked: Array.isArray(raw.blocked) ? [...new Set(raw.blocked.filter((id): id is string => typeof id === 'string'))] : [],
   };
 }
@@ -122,4 +129,25 @@ export function withQuery(settings: BoothSettings, query: URLSearchParams): Sess
     ...cleanSettings(next),
     seed: query.has('seed') && Number.isFinite(seed) ? Math.min(2 ** 31 - 1, Math.max(0, Math.floor(seed))) : null,
   };
+}
+
+/**
+ * Where the take-home card lives for a phone: next to the public copy of the game. Returns '' when
+ * no address a phone could open is known.
+ */
+export function cardPageUrl(publicUrl: string, pageUrl: string): string {
+  const local = /^(localhost|127\.|\[::1\]|0\.0\.0\.0)/;
+  for (const base of [publicUrl, pageUrl]) {
+    try {
+      const url = new URL('card.html', base);
+      if ((url.protocol === 'https:' || url.protocol === 'http:') && !local.test(url.host)) {
+        url.search = '';
+        url.hash = '';
+        return url.href;
+      }
+    } catch {
+      // Not an address: try the next one.
+    }
+  }
+  return '';
 }

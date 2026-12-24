@@ -1,0 +1,89 @@
+/* The take-home card is read on a phone held upright. */
+
+.card-body {
+  overflow: auto;
+  user-select: text;
+  font-size: 16px;
+}
+
+#card {
+  --u: 7px;
+  max-width: 520px;
+  margin: 0 auto;
+  padding: 24px 20px 48px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+#card h1 {
+  font-size: 30px;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+
+#card .eyebrow {
+  font-size: 13px;
+  margin-top: 8px;
+}
+
+.c-lede {
+  margin: 0;
+  color: var(--muted);
+}
+
+.c-list {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.c-list li {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.c-name {
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.c-blurb {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.c-list .caps {
+  margin-top: 8px;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+}
+
+.c-switch,
+.c-link {
+  align-self: flex-start;
+  font: inherit;
+  font-weight: 600;
+  font-size: 15px;
+  color: var(--text);
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 11px 16px;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.c-foot {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}

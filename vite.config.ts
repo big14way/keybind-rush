@@ -9,6 +9,8 @@ export default defineConfig({
       input: {
         game: resolve(import.meta.dirname, 'index.html'),
         board: resolve(import.meta.dirname, 'board.html'),
+        staff: resolve(import.meta.dirname, 'staff.html'),
+        card: resolve(import.meta.dirname, 'card.html'),
       },
     },
   },

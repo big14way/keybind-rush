@@ -77,3 +77,68 @@ export function today(rows: readonly ScoreRow[], now: number): ScoreRow[] {
   const day = dayOf(now);
   return rows.filter((row) => dayOf(row.at) === day);
 }
+
+/** Replaces the stored scores. Returns what is kept. */
+export function replaceScores(rows: readonly ScoreRow[], storage: Pick<Storage, 'setItem'> = localStorage): ScoreRow[] {
+  try {
+    storage.setItem(KEY, JSON.stringify(rows));
+  } catch {
+    // Storage blocked: nothing to do, the caller still gets the rows.
+  }
+  return [...rows];
+}
+
+// Closing a day's board ------------------------------------------------------------------------
+// Staff can close the board, for example before a prize is handed out. Runs after that moment are
+// still saved and counted, but the day's ranking no longer changes.
+
+const LOCKS_KEY = 'keybind-rush.locks.v1';
+
+/** Day (as dayOf writes it) to the moment its board was closed. */
+export type Locks = Record<string, number>;
+
+export function loadLocks(storage: Pick<Storage, 'getItem'> = localStorage): Locks {
+  try {
+    const parsed: unknown = JSON.parse(storage.getItem(LOCKS_KEY) ?? '{}');
+    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return {};
+    return Object.fromEntries(Object.entries(parsed).filter(([, at]) => typeof at === 'number' && Number.isFinite(at))) as Locks;
+  } catch {
+    return {};
+  }
+}
+
+/** Closes the board of the day that `at` falls on, or reopens that day when `closed` is false. */
+export function setLock(
+  at: number,
+  closed: boolean,
+  storage: Pick<Storage, 'getItem' | 'setItem'> = localStorage,
+): Locks {
+  const locks = loadLocks(storage);
+  if (closed) locks[dayOf(at)] = at;
+  else delete locks[dayOf(at)];
+  try {
+    storage.setItem(LOCKS_KEY, JSON.stringify(locks));
+  } catch {
+    // Storage blocked: the caller still gets the new state.
+  }
+  return locks;
+}
+
+export interface DayBoard {
+  /** The day's ranking, best first. */
+  rows: ScoreRow[];
+  /** Every run of the day, including those after the board closed. */
+  played: number;
+  /** When the board was closed, or null while it is open. */
+  closedAt: number | null;
+}
+
+export function dayBoard(rows: readonly ScoreRow[], now: number, locks: Locks): DayBoard {
+  const todays = today(rows, now);
+  const closedAt = locks[dayOf(now)] ?? null;
+  return {
+    rows: ranked(closedAt === null ? todays : todays.filter((row) => row.at <= closedAt)),
+    played: todays.length,
+    closedAt,
+  };
+}

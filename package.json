@@ -13,12 +13,18 @@
     "typecheck": "tsc --noEmit"
   },
   "pnpm": {
-    "onlyBuiltDependencies": ["esbuild"]
+    "onlyBuiltDependencies": [
+      "esbuild"
+    ]
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
+    "jsqr": "^1.4.0",
     "typescript": "^5.9.0",
     "vite": "^7.0.0",
     "vitest": "^3.2.0"
+  },
+  "dependencies": {
+    "qrcode-generator": "^2.0.4"
   }
 }

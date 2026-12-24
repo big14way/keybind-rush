@@ -180,3 +180,17 @@
   font-size: calc(var(--u) * 1.5);
   color: var(--muted);
 }
+
+.b-final {
+  display: inline-block;
+  vertical-align: middle;
+  margin-left: calc(var(--u) * 1.6);
+  font-family: var(--mono);
+  font-size: calc(var(--u) * 1.6);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink);
+  background: var(--hint);
+  border-radius: 999px;
+  padding: calc(var(--u) * 0.4) calc(var(--u) * 1.4);
+}

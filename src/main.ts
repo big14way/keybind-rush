@@ -4,11 +4,13 @@ import { type PromptRecord, Round, type RoundEvent, type RoundSummary } from './
 import type { Binding, DeckEntry, Platform, Reach } from './engine/types.ts';
 import { openLiveLink } from './live.ts';
 import { detectPlatform, playable } from './platform.ts';
-import { loadSettings, withQuery } from './settings.ts';
-import { loadScores, ranked, saveScore, type ScoreRow, today } from './store.ts';
+import { encodeCard } from './card-link.ts';
+import { cardPageUrl, loadSettings, withQuery } from './settings.ts';
+import { dayBoard, loadLocks, loadScores, saveScore, type ScoreRow } from './store.ts';
 import { clear, el } from './ui/dom.ts';
 import { createKeyboard, type OnScreenKeyboard } from './ui/keyboard.ts';
 import { type Keycap, keycaps } from './ui/labels.ts';
+import { qrSvg } from './ui/qr.ts';
 import { createSound } from './ui/sound.ts';
 
 // ---------------------------------------------------------------------------------------------
@@ -51,6 +53,8 @@ let round: Round | null = null;
 let lastSummary: RoundSummary | null = null;
 let countdownTimer = 0;
 let wrongOnPrompt = false;
+/** Staff saved something: read it at the next start screen, never in the middle of a run. */
+let reloadWhenIdle = false;
 
 // Elements of the play screen that change during a round.
 let hud: {
@@ -154,9 +158,13 @@ function boardList(rows: ScoreRow[], highlightId?: string): HTMLElement {
 }
 
 function showAttract(): void {
+  if (reloadWhenIdle) {
+    location.reload();
+    return;
+  }
   show('attract');
   link.send({ type: 'idle' });
-  const best = ranked(today(loadScores(), Date.now())).slice(0, 5);
+  const best = dayBoard(loadScores(), Date.now(), loadLocks()).rows.slice(0, 5);
   const count = entriesForThisMachine().length;
   const fullscreen = el('button', { class: 'ghost', type: 'button' }, 'Fullscreen');
   fullscreen.addEventListener('click', () => {
@@ -185,7 +193,7 @@ function showAttract(): void {
       'footer',
       { class: 'foot' },
       el('span', {}, platform === 'mac' ? 'macOS keymap' : 'Windows / Linux keymap'),
-      fullscreen,
+      el('span', { class: 'foot-actions' }, el('a', { class: 'ghost', href: './staff.html' }, 'Staff'), fullscreen),
     ),
   );
 }
@@ -289,9 +297,26 @@ function showResult(summary: RoundSummary): void {
     platform,
     at: Date.now(),
   };
-  const todays = ranked(today(saveScore(row), row.at));
+  const board = dayBoard(saveScore(row), row.at, loadLocks());
+  const todays = board.rows;
   link.send({ type: 'score', row });
   const place = todays.findIndex((r) => r.id === row.id) + 1;
+  // After staff close the day's board a run is still saved, but it no longer takes a place.
+  const standing = place > 0 ? `place ${place} of ${todays.length} today` : "today's board is closed, so this run is practice";
+
+  const codes = el('div', { class: 'codes' });
+  const cardPage = cardPageUrl(settings.publicUrl, location.href);
+  if (cardPage && summary.slowest.length > 0) {
+    const fragment = encodeCard({
+      platform,
+      deck: DECK_ID,
+      name: callsign,
+      score: summary.score,
+      ids: summary.slowest.map((record) => record.entry.id),
+    });
+    codes.append(code(`${cardPage}#${fragment}`, 'Take your three home'));
+  }
+  if (settings.signupUrl) codes.append(code(settings.signupUrl, settings.signupLabel));
   show('result');
   lastSummary = summary;
   sound.over();
@@ -316,7 +341,7 @@ function showResult(summary: RoundSummary): void {
           { class: 'result-main' },
           el('p', { class: 'eyebrow' }, summary.reason === 'lives' ? 'Out of lives' : "Time's up"),
           el('h1', { class: 'result-score' }, String(summary.score)),
-          el('p', { class: 'lede' }, `${callsign} · place ${place} of ${todays.length} today`),
+          el('p', { class: 'lede' }, `${callsign} · ${standing}`),
         ),
         el(
           'div',
@@ -331,8 +356,18 @@ function showResult(summary: RoundSummary): void {
       learn,
       el('p', { class: 'cta' }, 'Press Enter to play again'),
     ),
-    el('aside', { class: 'side' }, el('h2', {}, "Today's best"), boardList(todays.slice(0, 8), row.id)),
+    el(
+      'aside',
+      { class: 'side' },
+      el('h2', {}, "Today's best"),
+      boardList(todays.slice(0, codes.childElementCount > 0 ? 3 : 8), row.id),
+      codes.childElementCount > 0 ? codes : null,
+    ),
   );
+}
+
+function code(address: string, label: string): HTMLElement {
+  return el('figure', { class: 'code' }, qrSvg(address, label), el('figcaption', {}, label));
 }
 
 function learnRow(record: PromptRecord): HTMLElement {
@@ -510,6 +545,12 @@ function onKeyDown(event: KeyboardEvent): void {
     }
   }
 }
+
+link.listen((message) => {
+  if (message.type !== 'changed') return;
+  reloadWhenIdle = true;
+  if (screen === 'attract') showAttract();
+});
 
 window.addEventListener('keydown', onKeyDown, { capture: true });
 window.addEventListener(

@@ -12,7 +12,9 @@ export interface LiveState {
 export type LiveMessage =
   | { type: 'live'; state: LiveState }
   | { type: 'idle' }
-  | { type: 'score'; row: ScoreRow };
+  | { type: 'score'; row: ScoreRow }
+  /** Staff changed settings, scores or the day's lock: other windows should read storage again. */
+  | { type: 'changed' };
 
 const CHANNEL = 'keybind-rush';
 

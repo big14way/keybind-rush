@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cleanSettings, cleanUrl, DEFAULT_SETTINGS, loadSettings, saveSettings, withQuery } from '../src/settings.ts';
+import { cardPageUrl, cleanSettings, cleanUrl, DEFAULT_SETTINGS, loadSettings, saveSettings, withQuery } from '../src/settings.ts';
 
 function memoryStorage(initial: Record<string, string> = {}) {
   const data = new Map(Object.entries(initial));
@@ -47,6 +47,16 @@ describe('booth settings', () => {
     const saved = saveSettings({ ...DEFAULT_SETTINGS, eventName: 'Booth 4', lives: 0, keymap: 'win', blocked: ['Find'] }, storage);
     expect(loadSettings(storage)).toEqual(saved);
     expect(saved.keymap).toBe('win');
+  });
+
+  it('finds an address for the take-home card that a phone can open', () => {
+    expect(cardPageUrl('', 'https://play.example.com/?seed=7')).toBe('https://play.example.com/card.html');
+    expect(cardPageUrl('', 'https://example.com/booth/index.html#x')).toBe('https://example.com/booth/card.html');
+    expect(cardPageUrl('https://play.example.com/', 'http://127.0.0.1:5173/')).toBe('https://play.example.com/card.html');
+    expect(cardPageUrl('', 'http://localhost:5173/')).toBe('');
+    expect(cardPageUrl('', 'http://127.0.0.1:5173/')).toBe('');
+    expect(cardPageUrl('', 'file:///Users/booth/game/index.html')).toBe('');
+    expect(cardPageUrl('not an address', 'http://localhost:5173/')).toBe('');
   });
 
   it('lets the address override stored settings for one visit', () => {

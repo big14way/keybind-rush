@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dayOf, loadScores, ranked, saveScore, toCsv, type ScoreRow, today } from '../src/store.ts';
+import { dayBoard, dayOf, loadLocks, loadScores, ranked, replaceScores, saveScore, setLock, toCsv, type ScoreRow, today } from '../src/store.ts';
 
 function memoryStorage(initial: Record<string, string> = {}) {
   const data = new Map(Object.entries(initial));
@@ -79,5 +79,52 @@ describe('score store', () => {
       "'@value,4,1,0,900,1,ide,mac,2026-12-24,09:08:07\r\n" +
       '"A,""B\nC",5,1,0,900,1,"deck, ""one""\ntwo",mac,2026-12-24,09:08:07\r\n',
     );
+  });
+});
+
+describe('closing the day\'s board', () => {
+  const rows = [row('morning', 300, noon - 3_600_000), row('early', 500, noon - 60_000), row('old', 999, yesterday)];
+
+  it('ranks every run of the day while the board is open', () => {
+    const board = dayBoard(rows, noon, {});
+    expect(board.rows.map((r) => r.id)).toEqual(['early', 'morning']);
+    expect(board).toMatchObject({ played: 2, closedAt: null });
+  });
+
+  it('keeps the ranking fixed after closing, and still counts later runs as played', () => {
+    const storage = memoryStorage();
+    const locks = setLock(noon, true, storage);
+    const later = [...rows, row('late', 9000, noon + 60_000)];
+    const board = dayBoard(later, noon + 120_000, locks);
+    expect(board.rows.map((r) => r.id)).toEqual(['early', 'morning']);
+    expect(board).toMatchObject({ played: 3, closedAt: noon });
+  });
+
+  it('lets later runs in when the board is reopened', () => {
+    const storage = memoryStorage();
+    setLock(noon, true, storage);
+    const locks = setLock(noon + 5_000, false, storage);
+    expect(locks).toEqual({});
+    const later = [...rows, row('late', 9000, noon + 60_000)];
+    expect(dayBoard(later, noon + 120_000, locks).rows[0]?.id).toBe('late');
+  });
+
+  it('closes only the day it was closed on', () => {
+    const storage = memoryStorage();
+    setLock(yesterday, true, storage);
+    expect(dayBoard(rows, noon, loadLocks(storage)).closedAt).toBeNull();
+    expect(dayBoard(rows, yesterday, loadLocks(storage)).closedAt).toBe(yesterday);
+  });
+
+  it('ignores broken lock data', () => {
+    expect(loadLocks(memoryStorage({ 'keybind-rush.locks.v1': '[1,2]' }))).toEqual({});
+    expect(loadLocks(memoryStorage({ 'keybind-rush.locks.v1': '{"2026-12-24":"noon","2026-12-23":5}' }))).toEqual({ '2026-12-23': 5 });
+  });
+
+  it('replaces the stored scores when staff delete some', () => {
+    const storage = memoryStorage();
+    for (const r of rows) saveScore(r, storage);
+    replaceScores(loadScores(storage).filter((r) => r.id !== 'old'), storage);
+    expect(loadScores(storage).map((r) => r.id)).toEqual(['morning', 'early']);
   });
 });

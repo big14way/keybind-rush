@@ -2,7 +2,8 @@
 // Open it in another window of the same browser as the game and drag it to the second monitor.
 
 import { type LiveState, openLiveLink } from './live.ts';
-import { dayOf, loadScores, ranked, type ScoreRow, today } from './store.ts';
+import { loadSettings } from './settings.ts';
+import { dayBoard, dayOf, loadLocks, loadScores, ranked, type ScoreRow } from './store.ts';
 import { clear, el } from './ui/dom.ts';
 
 const query = new URLSearchParams(location.search);
@@ -38,12 +39,14 @@ function row(score: ScoreRow, rank: number): HTMLElement {
 function render(): void {
   const now = Date.now();
   const all = loadScores();
-  const todays = ranked(today(all, now));
+  const board = dayBoard(all, now, loadLocks());
+  const todays = board.rows;
   const best = ranked(all)[0];
+  const eventName = loadSettings().eventName;
   const liveNow = live && performance.now() - liveAt < LIVE_STALE_MS ? live : null;
 
   // Skip the DOM work when nothing visible changed.
-  const next = JSON.stringify([todays.slice(0, ROWS).map((r) => r.id), all.length, liveNow, lastRowId, dayOf(now)]);
+  const next = JSON.stringify([todays.slice(0, ROWS).map((r) => r.id), all.length, liveNow, lastRowId, dayOf(now), board.closedAt, eventName]);
   if (next === signature) return;
   signature = next;
 
@@ -60,7 +63,12 @@ function render(): void {
       'header',
       { class: 'b-head' },
       el('div', { class: 'brand' }, el('span', { class: 'brand-mark' }, '⌘'), el('span', { class: 'brand-name' }, 'Keybind Rush')),
-      el('h1', {}, "Today's board"),
+      el(
+        'h1',
+        {},
+        eventName ? `${eventName} · today` : "Today's board",
+        board.closedAt === null ? null : el('span', { class: 'b-final' }, 'Final'),
+      ),
     ),
     liveNow
       ? el(
@@ -77,7 +85,7 @@ function render(): void {
     el(
       'footer',
       { class: 'b-foot' },
-      stat(number(todays.length), 'played today'),
+      stat(number(board.played), 'played today'),
       stat(number(all.length), 'played in all'),
       stat(best ? number(best.score) : 'none', best ? `all-time best · ${best.name}` : 'all-time best'),
     ),
@@ -90,6 +98,8 @@ link.listen((message) => {
     liveAt = performance.now();
   } else if (message.type === 'idle') {
     live = null;
+  } else if (message.type === 'changed') {
+    signature = '';
   } else {
     live = null;
     lastRowId = message.row.id;

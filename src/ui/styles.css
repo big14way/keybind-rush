@@ -175,6 +175,15 @@ h2 {
   cursor: pointer;
 }
 
+a.ghost {
+  text-decoration: none;
+}
+
+.foot-actions {
+  display: flex;
+  gap: calc(var(--u) * 1.2);
+}
+
 .ghost:hover {
   color: var(--text);
   border-color: var(--muted);
@@ -660,6 +669,34 @@ h2 {
 
 #app[data-screen='result'] .cta {
   font-size: calc(var(--u) * 1.9);
+}
+
+/* QR codes on the result screen. White with its own margin, so phones read it on a dark page. */
+
+.codes {
+  display: flex;
+  gap: calc(var(--u) * 1.6);
+  justify-content: center;
+}
+
+.code {
+  margin: 0;
+  flex: 1 1 0;
+  max-width: calc(var(--u) * 17);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(var(--u) * 0.6);
+  text-align: center;
+  font-size: calc(var(--u) * 1.4);
+  color: var(--muted);
+}
+
+.qr {
+  width: 100%;
+  height: auto;
+  border-radius: calc(var(--u) * 0.6);
+  display: block;
 }
 
 @media (prefers-reduced-motion: reduce) {
