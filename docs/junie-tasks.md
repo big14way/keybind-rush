@@ -81,3 +81,27 @@ Prompt:
 > 5. Tests: add cases to tests/input.test.ts, tests/round.test.ts and tests/labels.test.ts covering every rule above, including: a 2-key and a 4-key sequence completed; the step event's done/of values; a wrong press in the middle costing a life, showing the hint and resetting the step so the whole sequence must be pressed again; a press with Shift held not matching; the 250 ms allowance per extra key in the points; the hint after hintAfterMs making a completed sequence 'hinted'; a skip after skipAfterMs with a half-pressed sequence; and that existing chord behaviour is unchanged. Keep every existing test.
 >
 > Follow .junie/AGENTS.md: the engine holds no timers and reads no clock. Do not touch src/decks/, vendor/, src/main.ts, src/staff.ts, src/board.ts or src/card.ts. Finish only when 'pnpm test' and 'pnpm typecheck' both pass. Do not commit.
+
+## 4. The four tap options for a phone (24 December 2026)
+
+- Session: `session-261224-112500-1wr5`, model `junie-lite/gpt-6-luna` (free Junie Lite plan), 37 model calls.
+- Files it created: `src/choices.ts`, `tests/choices.test.ts`. Nothing else.
+- Checked afterwards: read the code line by line; `pnpm test` and `pnpm typecheck` pass. Committed unchanged.
+
+Prompt:
+
+> Create src/choices.ts and tests/choices.test.ts. On a phone there is no keyboard, so a prompt is answered by tapping one of four shortcuts. This pure function picks the four.
+>
+> import type { Binding, DeckEntry } from './engine/types.ts';
+> export function pickChoices(entry: DeckEntry, entries: readonly DeckEntry[], random: () => number, count = 4): Binding[]
+>
+> Rules:
+> - The result holds entry.keys once, plus up to count - 1 wrong answers ("distractors"), in an order shuffled with `random` (use shuffle from src/engine/rng.ts). The same `random` sequence must always give the same result; never call Math.random.
+> - Distractors are the `keys` of other entries in `entries`. A distractor is never a sequence binding (kind 'seq'), never the same binding (sameBinding from src/engine/input.ts) as entry.keys or as any binding in entry.also, and never the same binding as another distractor already chosen.
+> - Distractors should look like the right answer, so each candidate gets a score: when both the candidate and entry.keys are chords, 2 points for the same `code`, 1 point when all four modifier flags (meta, ctrl, alt, shift) are equal, and 1 point when the number of modifiers held is equal; when both are double taps, 2 points; otherwise 0. Shuffle the candidates with `random` first, then sort them by score, highest first, keeping the shuffled order among equal scores. Take the first (count - 1) * 2 of that list, shuffle those with `random`, and use the first count - 1 of them.
+> - With too few candidates the result is simply shorter. If entry.keys is a sequence the result is [entry.keys].
+> - The inputs are not changed.
+>
+> Tests must cover: the right answer is present exactly once; four results from a large deck; no two results are the same binding; a candidate equal to something in entry.also is never offered; sequence candidates are never offered; similar candidates are preferred (build a deck where three candidates share the code or modifiers and many do not, and check the three similar ones are chosen across several seeds); the same seed gives the same result and different seeds give different orders for at least one seed pair; a small deck gives a shorter result; a sequence entry gives [entry.keys]; `entries` containing the entry itself does not produce a duplicate; the input arrays are not mutated. Use createRng from src/engine/rng.ts for seeded randomness.
+>
+> Follow .junie/AGENTS.md. Do not change any other file. Finish only when 'pnpm test' and 'pnpm typecheck' both pass (if typecheck fails only in a file you did not touch, say so and stop). Do not commit.
