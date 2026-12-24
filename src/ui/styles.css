@@ -603,6 +603,33 @@ a.ghost {
   font-variant-numeric: tabular-nums;
 }
 
+.result-score {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: calc(var(--u) * 0.6) calc(var(--u) * 2.4);
+}
+
+/* The round's title: what the player answered from memory, whatever the speed. */
+.rank {
+  font-family: var(--sans);
+  font-size: calc(var(--u) * 2);
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: var(--text);
+  padding: calc(var(--u) * 0.5) calc(var(--u) * 1.4);
+  border: 1px solid var(--line);
+  border-radius: calc(var(--u) * 3);
+  background: var(--panel);
+  white-space: nowrap;
+}
+
+.rank.is-level-3,
+.rank.is-level-4 {
+  border-color: var(--hint);
+  color: var(--hint);
+}
+
 .stats {
   display: grid;
   grid-template-columns: repeat(2, auto);

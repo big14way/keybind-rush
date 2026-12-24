@@ -4,6 +4,7 @@ import { type PromptRecord, Round, type RoundEvent, type RoundSummary } from './
 import type { Binding, DeckEntry, Platform, Reach } from './engine/types.ts';
 import { openLiveLink } from './live.ts';
 import { detectPlatform, keyboardLock, playable } from './platform.ts';
+import { rankFor } from './rank.ts';
 import { encodeCard } from './card-link.ts';
 import { pickChoices } from './choices.ts';
 import { cardPageUrl, loadSettings, withQuery } from './settings.ts';
@@ -492,6 +493,10 @@ function showResult(summary: RoundSummary): void {
   lastSummary = summary;
   sound.over();
 
+  // A title for what the player's hands know: answers from memory only, whatever the speed.
+  const rank = rankFor(DECK_ID, summary.hits, settings.seconds);
+  const nextRank = rank.toNext === null ? '' : ` · ${rank.toNext} more from memory for ${rank.nextTitle}`;
+
   const stat = (label: string, value: string) =>
     el('div', { class: 'stat' }, el('span', { class: 'stat-value' }, value), el('span', { class: 'stat-label' }, label));
 
@@ -511,8 +516,8 @@ function showResult(summary: RoundSummary): void {
           'div',
           { class: 'result-main' },
           el('p', { class: 'eyebrow' }, summary.reason === 'lives' ? 'Out of lives' : "Time's up"),
-          el('h1', { class: 'result-score' }, String(summary.score)),
-          el('p', { class: 'lede' }, `${callsign} · ${standing}`),
+          el('h1', { class: 'result-score' }, String(summary.score), el('span', { class: `rank is-level-${rank.level}` }, rank.title)),
+          el('p', { class: 'lede' }, `${callsign} · ${standing}${nextRank}`),
         ),
         el(
           'div',

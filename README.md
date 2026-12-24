@@ -50,6 +50,7 @@ which shortcuts reach the game on Windows.
 | Round engine: prompts, hints, lives, streaks, scoring, key sequences | `src/engine/` | Tested |
 | Play screen with an on-screen keyboard that lights the answer | `src/main.ts`, `src/ui/` | Works; checked by hand in Chromium |
 | A small editor beside each IDE prompt that shows what the last correct answer does (a line duplicated, a rename, a breakpoint, a search box) | `src/editor-effects.ts`, `src/ui/editor.ts` | 22 effects, each tested; checked by hand in Chromium. Left out on upright screens under 800 px tall |
+| A title for the round on the result screen, from answers given from memory only | `src/rank.ts`, `src/main.ts` | Tested; checked by hand in Chromium |
 | Demo on an idle start screen: a bot plays through the same engine | `src/main.ts` | Works; checked by hand in Chromium |
 | Touch mode for phones and tablets | `src/main.ts`, `src/choices.ts` | Works in a phone-sized frame in Chromium with scripted taps, and on one real phone (an iPhone 17, played by the builder on 24 December 2026) |
 | Board for a second screen: today's scores, now playing, player counts | `board.html`, `src/board.ts`, `src/live.ts` | Works; checked by hand with two tabs in Chromium |
@@ -92,7 +93,7 @@ Needs Node 22.18 or newer and pnpm.
 ```sh
 pnpm install
 pnpm dev         # play at the address it prints
-pnpm test        # 168 tests
+pnpm test        # 178 tests
 pnpm deck        # regenerate the deck from the keymap files
 pnpm typecheck
 ```
@@ -105,10 +106,14 @@ shortcuts, `?nav=1` if the keyboard has Delete/Home/End keys, `?mute=1`, `?touch
 
 - **WebStorm**: the project is a WebStorm project. `.idea/runConfigurations/` holds shared run
   configurations for the dev server, the build, the deck generator, the type check, all tests, and
-  debugging in the browser.
-- **Junie** (JetBrains' coding agent, command line, free Lite plan): given six tasks so far: the score
-  export, the take-home card link, key sequences in the round engine, picking the four tap options
-  for a phone, what the small editor shows for each action, and the tests for the platform module. Each prompt, what Junie changed and what was checked afterwards is
+  debugging in the browser. "All Tests" is run from WebStorm's run widget.
+- **JetBrains Air** (inside WebStorm): Junie's sessions show up in its Agent Sessions panel. Since
+  task 7, a task's changes are left uncommitted and gone through in Air's Code Review in WebStorm
+  before they are committed.
+- **Junie** (JetBrains' coding agent, command line, free Lite plan): given seven tasks so far: the
+  score export, the take-home card link, key sequences in the round engine, picking the four tap
+  options for a phone, what the small editor shows for each action, the tests for the platform
+  module, and the title a round earns. Each prompt, what Junie changed and what was checked afterwards is
   in `docs/junie-tasks.md`, and each has its own commit. Junie reads its rules from `.junie/AGENTS.md`.
 - The rest of the code so far was written with Claude Code.
 
