@@ -64,9 +64,9 @@ measured with key events sent by software), and any measurement on Linux.
 | Take-home card page and its link format | `card.html`, `src/card.ts`, `src/card-link.ts` | Works on the public address; opened on an iPhone from the QR code on 24 December 2026 |
 | Soak test: 1,000 rounds per deck by a bot, 0 errors, element count flat (never above 109), memory estimate not growing | `/?soak=1000`, `data/soak/` | Run on 24 December 2026 on macOS; a fast clock, not real hours |
 | Works offline after one visit; installable | `src/offline-worker.js`, `vite.config.ts`, `public/` | Checked on 24 December 2026 in Chromium: opened one page from a local server, stopped the server, then loaded and used all four pages |
-| Fullscreen asks for Keyboard Lock, so a stray "close tab" reaches the game instead of closing it | `src/main.ts`, `src/platform.ts` | Written and unit-tested against a stand-in; **not tried in a browser that has Keyboard Lock** (Chrome, Edge). The test machine's browser has none, and there the game asks before closing during a round |
+| Fullscreen asks for Keyboard Lock, so a stray "close tab" reaches the game instead of closing it | `src/main.ts`, `src/platform.ts` | Unit-tested against a stand-in. The game's own Fullscreen button has not been pressed in Chrome or Edge; a test page that makes the same two calls was measured on Windows (below): close tab, new window and the rest reached it in fullscreen, with Keyboard Lock and without. Not measured on macOS, where the test machine's browser has no Keyboard Lock and the game asks before closing during a round |
 | Key-delivery table for macOS | `data/delivery/macos-chromium.json` | 77 combinations measured |
-| Key-delivery tables for Windows, Chrome and Edge | `data/delivery/windows-chrome.json`, `data/delivery/windows-edge.json`, `tools/delivery/measure.py`, `.github/workflows/key-delivery.yml` | All 71 of the deck's Windows shortcuts measured in each browser on 24 December 2026 |
+| Key-delivery tables for Windows, Chrome and Edge: plain tab, fullscreen, fullscreen with Keyboard Lock | `data/delivery/windows-*.json`, `tools/delivery/measure.py`, `.github/workflows/key-delivery.yml` | All 71 of the deck's Windows shortcuts measured in each browser and each mode on 24 December 2026. A test fails if the deck asks for a Windows shortcut that was not measured as delivered where the game offers it |
 
 ## Where the shortcuts come from
 
@@ -97,11 +97,18 @@ Edge 159. The key events were sent by Windows' own input call (`SendInput`), not
 
 | Shortcut | What was seen | The browser's own use of it |
 |---|---|---|
-| Ctrl+N, Ctrl+Shift+N | the page got nothing and lost the keyboard or went away | new window, new private window |
-| Ctrl+W, Ctrl+Shift+W | the page got nothing and lost the keyboard or went away | close tab, close window |
+| Ctrl+N, Ctrl+Shift+N | the page got nothing | new window, new private window |
+| Ctrl+W, Ctrl+Shift+W | the page got nothing | close tab, close window |
+
+A second run the same day gave the same four. Then the page was put in fullscreen the way the
+game's Fullscreen button does it (`requestFullscreen` from a click), once with Keyboard Lock and
+once without: all 71 reached the page in both browsers, those four included, and the page stayed in
+fullscreen. So on Windows the game's fullscreen is enough for the five prompts it holds back from an
+ordinary tab; Keyboard Lock was not needed for any shortcut in the deck.
 
 The Windows deck now asks in an ordinary tab only for shortcuts measured as delivered in both
-browsers. Shortcuts Chromium reserves stay marked for an app window or fullscreen even where one was
+browsers. Shortcuts Chromium reserves stay marked for an app window or fullscreen (an installed app
+window was not measured) even where one was
 measured as delivered: Ctrl+Shift+T (reopen closed tab) reached the page only because the newly
 opened test browser had no closed tab. Three Windows shortcuts are left out for reasons a
 measurement cannot settle (Alt+Insert: many keyboards have no Insert key; Ctrl+Alt+Left and
@@ -109,7 +116,7 @@ Ctrl+Alt+Right: some graphics drivers rotate the display). The deck did not chan
 already had was measured as delivered. Linux shares the keymap and has not been measured.
 
 To repeat the Windows measurement, start the "Key delivery on Windows" workflow on GitHub; it prints
-both tables. What it does not cover: a physical keyboard, a laptop's Fn layer, and programs on a
+all six tables. What it does not cover: a physical keyboard, a laptop's Fn layer, and programs on a
 booth machine that take shortcuts for themselves, which is what the staff page's keyboard check is for.
 
 ## Run it
@@ -119,7 +126,7 @@ Needs Node 22.18 or newer and pnpm.
 ```sh
 pnpm install
 pnpm dev         # play at the address it prints
-pnpm test        # 260 tests
+pnpm test        # 261 tests
 pnpm deck        # regenerate the deck from the keymap files
 pnpm typecheck
 ```

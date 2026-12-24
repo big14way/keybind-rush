@@ -18,6 +18,30 @@ describe('the generated IDE deck', () => {
     expect(read('src/decks/ide.generated.ts')).toBe(generate());
   });
 
+  it('win: every answer was measured as delivered where the game offers it', () => {
+    // Ordinary-tab prompts against the plain-tab tables; the ones held back for an app window or
+    // fullscreen against the fullscreen tables. Double taps have no keystroke in the tables.
+    const table = (name: string) =>
+      (JSON.parse(read(`data/delivery/${name}.json`)) as { results: Record<string, string> }).results;
+    const tab = [table('windows-chrome'), table('windows-edge')];
+    const fullscreen = [
+      table('windows-chrome-fullscreen'),
+      table('windows-chrome-fullscreen-lock'),
+      table('windows-edge-fullscreen'),
+      table('windows-edge-fullscreen-lock'),
+    ];
+    let checked = 0;
+    for (const entry of IDE_DECK.win) {
+      if (entry.keys.kind !== 'chord') continue;
+      const first = shortcutsFor(entry.id, 'win', defaults, mac)[0]!.first;
+      for (const results of entry.reach === 'tab' ? tab : fullscreen) {
+        expect(results[first], `${entry.id} (${first})`).toBe('delivered');
+      }
+      checked += 1;
+    }
+    expect(checked).toBeGreaterThanOrEqual(60);
+  });
+
   it.each(platforms)('%s: every answer is the first shortcut the keymap lists for that action', (platform) => {
     for (const entry of IDE_DECK[platform]) {
       const first = shortcutsFor(entry.id, platform, defaults, mac)[0];
