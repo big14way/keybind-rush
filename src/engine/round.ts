@@ -1,0 +1,276 @@
+import { type Attempt, attemptMatches } from './input.ts';
+import { createRng, shuffle } from './rng.ts';
+import type { DeckEntry, Tier } from './types.ts';
+
+export interface RoundConfig {
+  durationMs: number;
+  /** Wrong presses allowed before the round ends. 0 means no limit. */
+  lives: number;
+  /** The answer lights up on the keyboard after this long. */
+  hintAfterMs: number;
+  /** A prompt nobody answers is skipped after this long, so the round can never get stuck. */
+  skipAfterMs: number;
+  /** After a hit, input is ignored for this long while the next prompt comes in. */
+  lockMs: number;
+  seed: number;
+}
+
+export const DEFAULT_ROUND: RoundConfig = {
+  durationMs: 60_000,
+  lives: 3,
+  hintAfterMs: 2_000,
+  skipAfterMs: 8_000,
+  lockMs: 220,
+  seed: 1,
+};
+
+export type Outcome = 'hit' | 'hinted' | 'skipped';
+
+export interface PromptRecord {
+  entry: DeckEntry;
+  outcome: Outcome;
+  /** Time from the prompt appearing to the correct press (or to the skip). */
+  ms: number;
+  points: number;
+  wrong: number;
+}
+
+export type RoundEvent =
+  | { type: 'prompt'; entry: DeckEntry; index: number }
+  | { type: 'hint'; entry: DeckEntry }
+  | { type: 'hit'; record: PromptRecord; streak: number; score: number }
+  | { type: 'wrong'; entry: DeckEntry; livesLeft: number }
+  | { type: 'skip'; record: PromptRecord }
+  | { type: 'over'; reason: 'time' | 'lives' };
+
+export interface RoundSummary {
+  score: number;
+  hits: number;
+  hinted: number;
+  skipped: number;
+  wrong: number;
+  bestStreak: number;
+  /** Median time of the hits made without a hint; null if there were none. */
+  medianMs: number | null;
+  /** Up to three prompts that went worst: skipped first, then hinted, then the slowest hits. */
+  slowest: PromptRecord[];
+  records: PromptRecord[];
+  reason: 'time' | 'lives';
+}
+
+const TIER_FACTOR: Record<Tier, number> = { 1: 1, 2: 1.15, 3: 1.3 };
+const HINTED_POINTS = 20;
+
+/** Points for a hit made without a hint: 100 up to 0.7 s, falling to 40 at the hint time. */
+export function speedPoints(ms: number, hintAfterMs: number): number {
+  const fast = 700;
+  if (ms <= fast) return 100;
+  const span = Math.max(1, hintAfterMs - fast);
+  return Math.max(40, Math.round(100 - ((ms - fast) * 60) / span));
+}
+
+export function streakFactor(streak: number): number {
+  return 1 + Math.min(Math.max(streak - 1, 0), 10) * 0.1;
+}
+
+/** Famous shortcuts first, then the harder tiers; reshuffled each time the deck runs out. */
+export function promptOrder(entries: readonly DeckEntry[], random: () => number): DeckEntry[] {
+  const order: DeckEntry[] = [];
+  for (const tier of [1, 2, 3] as const) {
+    order.push(...shuffle(entries.filter((entry) => entry.tier === tier), random));
+  }
+  return order;
+}
+
+/**
+ * One 60-second round. It holds no timers and reads no clock: the caller passes the time in,
+ * which keeps it easy to test and lets a bot play it at any speed.
+ */
+export class Round {
+  readonly config: RoundConfig;
+  private readonly entries: readonly DeckEntry[];
+  private readonly random: () => number;
+  private queue: DeckEntry[] = [];
+  private phase: 'ready' | 'playing' | 'over' = 'ready';
+  private startedAt = 0;
+  private shownAt = 0;
+  private lockedUntil = 0;
+  private hintShown = false;
+  private wrongOnPrompt = 0;
+  private currentEntry: DeckEntry | null = null;
+  private promptIndex = 0;
+  private streak = 0;
+  private bestStreak = 0;
+  private livesLeft: number;
+  private totalWrong = 0;
+  private scoreTotal = 0;
+  private overReason: 'time' | 'lives' = 'time';
+  private readonly records: PromptRecord[] = [];
+
+  constructor(entries: readonly DeckEntry[], config: Partial<RoundConfig> = {}) {
+    if (entries.length === 0) throw new Error('A round needs at least one deck entry');
+    this.config = { ...DEFAULT_ROUND, ...config };
+    this.entries = entries;
+    this.random = createRng(this.config.seed);
+    this.livesLeft = this.config.lives;
+  }
+
+  get state(): 'ready' | 'playing' | 'over' {
+    return this.phase;
+  }
+
+  get score(): number {
+    return this.scoreTotal;
+  }
+
+  get lives(): number {
+    return this.livesLeft;
+  }
+
+  get current(): { entry: DeckEntry; hintShown: boolean; shownAt: number } | null {
+    return this.currentEntry
+      ? { entry: this.currentEntry, hintShown: this.hintShown, shownAt: this.shownAt }
+      : null;
+  }
+
+  timeLeft(now: number): number {
+    if (this.phase === 'ready') return this.config.durationMs;
+    return Math.max(0, this.config.durationMs - (now - this.startedAt));
+  }
+
+  start(now: number): RoundEvent[] {
+    if (this.phase !== 'ready') return [];
+    this.phase = 'playing';
+    this.startedAt = now;
+    return [this.nextPrompt(now)];
+  }
+
+  /** Call often (every frame is fine). Emits the hint, a skip, or the end of the round. */
+  tick(now: number): RoundEvent[] {
+    if (this.phase !== 'playing' || !this.currentEntry) return [];
+    if (now - this.startedAt >= this.config.durationMs) return [this.finish('time')];
+    const events: RoundEvent[] = [];
+    const waited = now - this.shownAt;
+    if (!this.hintShown && waited >= this.config.hintAfterMs) {
+      this.hintShown = true;
+      events.push({ type: 'hint', entry: this.currentEntry });
+    }
+    if (waited >= this.config.skipAfterMs) {
+      const record: PromptRecord = {
+        entry: this.currentEntry,
+        outcome: 'skipped',
+        ms: waited,
+        points: 0,
+        wrong: this.wrongOnPrompt,
+      };
+      this.records.push(record);
+      this.streak = 0;
+      events.push({ type: 'skip', record }, this.nextPrompt(now));
+    }
+    return events;
+  }
+
+  attempt(attempt: Attempt, now: number): RoundEvent[] {
+    if (this.phase !== 'playing' || !this.currentEntry) return [];
+    const events = this.tick(now);
+    if (this.state !== 'playing' || !this.currentEntry) return events;
+    if (now < this.lockedUntil) return events;
+    // A skip in the tick above brought in a new prompt; this press was aimed at the old one.
+    if (events.some((event) => event.type === 'skip')) return events;
+
+    const entry = this.currentEntry;
+    if (attemptMatches(attempt, entry)) {
+      const ms = now - this.shownAt;
+      const hinted = this.hintShown;
+      this.streak = hinted ? 0 : this.streak + 1;
+      this.bestStreak = Math.max(this.bestStreak, this.streak);
+      const base = hinted ? HINTED_POINTS : speedPoints(ms, this.config.hintAfterMs);
+      const points = Math.round(base * TIER_FACTOR[entry.tier] * (hinted ? 1 : streakFactor(this.streak)));
+      this.scoreTotal += points;
+      const record: PromptRecord = {
+        entry,
+        outcome: hinted ? 'hinted' : 'hit',
+        ms,
+        points,
+        wrong: this.wrongOnPrompt,
+      };
+      this.records.push(record);
+      events.push({ type: 'hit', record, streak: this.streak, score: this.scoreTotal });
+      this.lockedUntil = now + this.config.lockMs;
+      events.push(this.nextPrompt(now));
+      return events;
+    }
+
+    this.totalWrong += 1;
+    this.wrongOnPrompt += 1;
+    this.streak = 0;
+    if (this.config.lives > 0) this.livesLeft -= 1;
+    events.push({ type: 'wrong', entry, livesLeft: this.livesLeft });
+    if (this.config.lives > 0 && this.livesLeft <= 0) {
+      events.push(this.finish('lives'));
+      return events;
+    }
+    // A wrong press shows the answer straight away: the game teaches as it goes.
+    if (!this.hintShown) {
+      this.hintShown = true;
+      events.push({ type: 'hint', entry });
+    }
+    return events;
+  }
+
+  summary(): RoundSummary {
+    const clean = this.records.filter((r) => r.outcome === 'hit').map((r) => r.ms).sort((a, b) => a - b);
+    const middle = Math.floor(clean.length / 2);
+    const medianMs =
+      clean.length === 0
+        ? null
+        : clean.length % 2 === 1
+          ? (clean[middle] as number)
+          : Math.round(((clean[middle - 1] as number) + (clean[middle] as number)) / 2);
+    const rank: Record<Outcome, number> = { skipped: 2, hinted: 1, hit: 0 };
+    const worstFirst = [...this.records].sort(
+      (a, b) => rank[b.outcome] - rank[a.outcome] || b.ms - a.ms,
+    );
+    const slowest: PromptRecord[] = [];
+    for (const record of worstFirst) {
+      if (slowest.some((s) => s.entry.id === record.entry.id)) continue;
+      slowest.push(record);
+      if (slowest.length === 3) break;
+    }
+    return {
+      score: this.scoreTotal,
+      hits: this.records.filter((r) => r.outcome === 'hit').length,
+      hinted: this.records.filter((r) => r.outcome === 'hinted').length,
+      skipped: this.records.filter((r) => r.outcome === 'skipped').length,
+      wrong: this.totalWrong,
+      bestStreak: this.bestStreak,
+      medianMs,
+      slowest,
+      records: [...this.records],
+      reason: this.overReason,
+    };
+  }
+
+  private nextPrompt(now: number): RoundEvent {
+    if (this.queue.length === 0) this.queue = promptOrder(this.entries, this.random);
+    let entry = this.queue.shift() as DeckEntry;
+    // Never show the same prompt twice in a row when the deck is reshuffled.
+    if (entry.id === this.currentEntry?.id && this.queue.length > 0) {
+      this.queue.push(entry);
+      entry = this.queue.shift() as DeckEntry;
+    }
+    this.currentEntry = entry;
+    this.shownAt = now;
+    this.hintShown = false;
+    this.wrongOnPrompt = 0;
+    this.promptIndex += 1;
+    return { type: 'prompt', entry, index: this.promptIndex };
+  }
+
+  private finish(reason: 'time' | 'lives'): RoundEvent {
+    this.phase = 'over';
+    this.overReason = reason;
+    this.currentEntry = null;
+    return { type: 'over', reason };
+  }
+}
