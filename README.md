@@ -46,14 +46,14 @@ were slowest on, with a button to practise them.
 - **JetBrains Air** (inside WebStorm): Junie's sessions show up in its Agent Sessions panel. Since
   task 7, a task's changes are left uncommitted and gone through in Air's Code Review in WebStorm
   before they are committed.
-- **Junie** (JetBrains' coding agent, command line, free Lite plan): given sixteen tasks so far: the
+- **Junie** (JetBrains' coding agent, command line, free Lite plan): given seventeen tasks so far: the
   score export, the take-home card link, key sequences in the round engine, picking the four tap
   options for a phone, what the small editor shows for each action, the tests for the platform
   module, the title a round earns, the round engine's once mode for the drill, saving a drill's
   result with the score, the day's drill summary, the per-prompt counts, the pauses after a
   timed-out prompt and a wrong key, the practise link from the card, the deck builder's use
-  of the Windows tables, the first prompt that is shown with its answer, and the score to beat
-  that staff can put up. Each prompt, what Junie changed and what was checked afterwards is
+  of the Windows tables, the first prompt that is shown with its answer, the score to beat
+  that staff can put up, and the check that keeps rude callsigns off the board. Each prompt, what Junie changed and what was checked afterwards is
   in `docs/junie-tasks.md`, and each has its own commit. Junie reads its rules from `.junie/AGENTS.md`.
 - The rest of the code so far was written with Claude Code.
 
@@ -122,6 +122,7 @@ by software).
 | Touch mode for phones and tablets | `src/main.ts`, `src/choices.ts` | Works in a phone-sized frame in Chromium with scripted taps, and on one real phone (an iPhone 17, played by the builder on 24 December 2026) |
 | Board for a second screen: today's scores, now playing, player counts | `board.html`, `src/board.ts`, `src/live.ts` | Works; checked by hand with two tabs in Chromium |
 | Staff page: setup, CSV download, closing the board, keyboard check | `staff.html`, `src/staff.ts`, `src/settings.ts`, `src/store.ts` | Works; checked by hand in Chromium. The keyboard check was tried with scripted key presses only |
+| Callsign check: a rude name (also spelled with digits, spaces or stretched letters) is swapped for a random callsign before it reaches the board; staff can add words of their own | `src/callsign.ts`, `tests/callsign.test.ts`, `src/staff.ts` | Works; 12 tests, and five names typed into the game by a script (a plain name and a number name kept, a rude one, a staff-banned one and an empty one swapped). A short built-in English list: it misses words, and it refuses a few real names that contain one |
 | A score to beat, set by staff: a name and a score shown on the start screen, in the result ("You beat ZED by 150.") and on the board, with a count of who beat it today | `src/target.ts`, `tests/target.test.ts`, `src/staff.ts` | Works; 12 tests, and one scripted round with a target set, looked at on all three screens |
 | QR codes, read back in tests by a separate QR reader | `src/ui/qr.ts`, `tests/qr.test.ts` | Tested; scanned off a laptop screen with an iPhone camera on 24 December 2026 |
 | Take-home card page and its link format | `card.html`, `src/card.ts`, `src/card-link.ts` | Works on the public address; opened on an iPhone from the QR code on 24 December 2026 |
@@ -164,7 +165,7 @@ Needs Node 22.18 or newer and pnpm.
 ```sh
 pnpm install
 pnpm dev         # play at the address it prints
-pnpm test        # 286 tests
+pnpm test        # 301 tests
 pnpm deck        # regenerate the deck from the keymap files
 pnpm typecheck
 ```

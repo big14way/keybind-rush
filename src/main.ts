@@ -11,6 +11,7 @@ import { pickChoices } from './choices.ts';
 import { cardPageUrl, loadSettings, withQuery } from './settings.ts';
 import { dayBoard, dayOf, loadLocks, loadScores, saveScore, setDrill, type ScoreRow } from './store.ts';
 import { addRound, loadTallies, saveTallies } from './tally.ts';
+import { NAME_LIMIT, safeName } from './callsign.ts';
 import { startLine, targetLine, targetOf, withTarget } from './target.ts';
 import { clear, el } from './ui/dom.ts';
 import { createEditor, type MiniEditor } from './ui/editor.ts';
@@ -90,7 +91,6 @@ const DEMO_MS = 16_000;
 const RESULT_GUARD_MS = 1_200;
 /** A drill ends by itself when its prompts are done; this only stops one that is left alone. */
 const DRILL_LIMIT_MS = 60_000;
-const NAME_LIMIT = 12;
 
 type Screen = 'attract' | 'demo' | 'name' | 'countdown' | 'play' | 'result' | 'practice';
 
@@ -396,12 +396,9 @@ function showName(): void {
   );
 }
 
-function cleanName(value: string): string {
-  return value.toUpperCase().replace(/[^A-Z0-9 _-]/g, '').trim().slice(0, NAME_LIMIT);
-}
-
 function startFromName(): void {
-  callsign = cleanName(nameInput ? nameInput.value : callsign) || randomCallsign();
+  // The name goes up on a public board. One that is empty or rude is swapped for a random callsign, without comment.
+  callsign = safeName(nameInput ? nameInput.value : callsign, settings.bannedNames, randomCallsign);
   showCountdown();
 }
 

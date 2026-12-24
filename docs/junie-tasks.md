@@ -627,3 +627,64 @@ Prompt:
 >    b. A new tests/target.test.ts covering every function above, including: a negative or zero score giving null; the empty-name fallback; thousands separators in all three sentences and in startLine; the tie sentence; withTarget with the target above everyone, between rows, tied with a row (the target line comes before the tied row), below everyone, with no rows, and with target null; places counting players only; the input array left unchanged; beatenBy with ties not counted.
 >
 > Follow .junie/AGENTS.md. Do not change any file other than src/settings.ts, src/target.ts, tests/settings.test.ts and tests/target.test.ts. Finish only when `pnpm test` and `pnpm typecheck` both pass.
+
+## 17. Rude callsigns kept off the public board (24 December 2026)
+
+- Why: a visitor's callsign is shown on a second screen at the booth. Until now any twelve letters went up.
+- Sessions: `session-261224-180131-j0ue` (25 model calls, listed in WebStorm as "Add Callsign Filtering and Configurable Banned Names") and `session-261224-180318-nfvq` (22 model calls, "Refine callsign filtering and add regression tests"), model `junie-lite/gpt-6-luna` (free Junie Lite plan). Both started from the command line.
+- Why two prompts: Junie's first version did what the first prompt said. Trying it on ordinary names before committing showed the prompt's own rules were too strict: number names (717, PLAYER 455) were refused because their digits were read as letters, and ANNA L was refused because of the joined spelling. The second prompt changed those two rules; the fault was in the specification, not in Junie's code.
+- Files it changed: two new files, `src/callsign.ts` (50 lines) and `tests/callsign.test.ts` (88 lines), plus `src/settings.ts` (+20) and `tests/settings.test.ts` (+24, -1). Nothing else.
+- Checked afterwards: 26 names were run through the function from the command line after each session; the change was then opened in JetBrains Air's Code Review in WebStorm (`callsign.ts` on screen in full, the differences in `settings.ts` stepped through to `cleanBannedNames`), and "All Tests" was run from WebStorm: 301 passed. Committed unchanged.
+- Used afterwards by Claude Code, in the next commit: the callsign screen passes what was typed through `safeName`, so an empty or refused name becomes a random callsign with no message, and the staff page has a field for extra words.
+- Limits: a short built-in English list. It misses words, and it refuses a few real names that contain one (SCUNTHORPE, MATSUSHITA); those players get a random callsign.
+
+First prompt:
+
+> A visitor's callsign is shown on the booth's public board, on a second screen. A rude one must not get there. Add a small, pure module that decides whether a typed name is acceptable, and a booth setting that lets staff add their own words. The screens are not part of this task.
+>
+> Read src/settings.ts, tests/settings.test.ts and the functions cleanName and randomCallsign in src/main.ts first (do not change src/main.ts).
+>
+> 1. A new file src/callsign.ts with named exports only, no DOM, no storage, no randomness of its own:
+>
+>    a. `NAME_LIMIT = 12`
+>    b. `cleanName(value: string): string`: uppercase, every character other than A to Z, 0 to 9, space, underscore and hyphen removed, trimmed, cut to NAME_LIMIT characters. (The same rule src/main.ts uses today.)
+>    c. `fold(text: string): string`: uppercase; then 0 becomes O, 1 becomes I, 3 becomes E, 4 becomes A, 5 becomes S, 7 becomes T, 8 becomes B; then everything that is not A to Z is dropped (so spaces, underscores, hyphens and the other digits disappear).
+>    d. Two word lists, exported as readonly arrays:
+>       `ANYWHERE`: 'FUCK', 'SHIT', 'BITCH', 'CUNT', 'NIGGER', 'NIGGA', 'FAGGOT', 'WHORE', 'PUSSY', 'DICKHEAD', 'ASSHOLE', 'BASTARD', 'HITLER', 'PENIS', 'VAGINA', 'WANKER', 'SLUT', 'RETARD', 'TWAT', 'JIZZ', 'KKK'
+>       `WHOLE`: 'ASS', 'COCK', 'FAG', 'CUM', 'TIT', 'TITS', 'SEX', 'RAPE', 'RAPIST', 'ANAL', 'ANUS', 'HOE', 'PISS', 'KYS', 'NIG', 'NAZI', 'PORN', 'PORNO', 'PEDO'
+>       A word in ANYWHERE is refused wherever it appears inside a name. A word in WHOLE is refused only when it is the whole name or a whole part of it, because it is also a piece of ordinary names (CLASSIC, PEACOCK, GRAPE, TORPEDO, BENAZIR, THERAPIST, NIGEL, SUSSEX).
+>    e. `isRude(name: string, extra: readonly string[] = []): boolean`
+>       Work from these forms of the name:
+>       - `joined`: fold(name).
+>       - `parts`: the name split on spaces, underscores and hyphens, each part folded, empty parts dropped.
+>       - For any folded text there are three spellings to test: the text itself; the text with every run of the same letter cut to one letter (FUUUCK becomes FUCK); and the text with every run of the same letter longer than two cut to two letters (ASSSS becomes ASS). The word lists themselves are never changed.
+>       The name is rude when:
+>       - any spelling of `joined` contains a word of ANYWHERE, or contains one of the `extra` words (each extra word is folded first; an extra word that folds to fewer than 3 letters is ignored); or
+>       - any spelling of `joined`, or any spelling of any part, is equal to a word of WHOLE.
+>       An empty name is not rude.
+>    f. `safeName(typed: string, extra: readonly string[], fallback: () => string): string`
+>       Returns cleanName(typed) when that is not empty and not rude; otherwise the result of fallback(). fallback is called at most once and only when needed.
+>
+> 2. In src/settings.ts:
+>    a. BoothSettings gets `bannedNames: string[]` with a one-line comment (extra words staff do not want in a callsign), placed after `targetScore`.
+>    b. DEFAULT_SETTINGS.bannedNames is [].
+>    c. LIMITS gets `bannedNames: 50`.
+>    d. cleanSettings: anything that is not an array becomes []. Each item that is a string is uppercased and every character other than A to Z is removed; it is kept if it then has 3 to 12 letters. Repeats are dropped, order is kept, and at most 50 words are kept. Items that are not strings are dropped.
+>    e. No address override for it.
+>
+> 3. Tests:
+>    a. A new tests/callsign.test.ts covering every function. For isRude include at least: plain words from both lists; lower case; digits standing for letters (5H1T, A55, N1GGA); letters spread out with spaces, underscores or hyphens (F U C K, A-S-S); stretched letters (FUUUCK, SHIIIT, ASSSS, BITTCH); a word of ANYWHERE inside a longer name; and that each of these is accepted: CLASSIC, PEACOCK, GRAPE, TORPEDO, BENAZIR, THERAPIST, NIGEL, SUSSEX, PASS, AS, NIGER, HANCOCK, DOCUMENT, ANALYST, SHOE, TITAN, GWILL, ADA, PLAYER 1, the empty string. Extra words: matched anywhere, folded, shorter than 3 letters ignored. For safeName: a good name is returned cleaned and fallback is not called; an empty name and a rude name give the fallback, called once.
+>    b. tests/settings.test.ts: the default, the cleaning rules above (non-array, non-string items, lower case, punctuation removed, too short, too long, repeats, more than 50), and that saving and loading keeps the list.
+>
+> Follow .junie/AGENTS.md. Do not change any file other than src/callsign.ts, tests/callsign.test.ts, src/settings.ts and tests/settings.test.ts. Finish only when `pnpm test` and `pnpm typecheck` both pass.
+
+Second prompt:
+
+> The uncommitted src/callsign.ts from the last task follows its specification, but trying it on ordinary names showed two rules of that specification refuse harmless names: a name made of numbers (717, 455, 7175, PLAYER 717, TEAM 455) is refused because its digits are read as letters, and ANNA L is refused because the joined name with doubled letters cut to one spells a WHOLE word. Change isRude in src/callsign.ts as follows, and nothing else in that file.
+>
+> 1. Parts without a letter are not read at all. Split the name on spaces, underscores and hyphens as before; drop every part that contains no letter A to Z (upper or lower case) before folding. `parts` is what is left, folded. `joined` is now those remaining parts joined together (not the fold of the whole name). So 717, 455 and 7 1 7 have no parts and are not rude, PLAYER 717 is judged as PLAYER, and F U C K, A-S-S, A55 and 5H1T are judged as before.
+> 2. For the WHOLE list, `joined` is tested in two spellings only: as it is, and with every run of the same letter longer than two cut to two. The spelling with every run cut to one letter is no longer used for `joined` against WHOLE. Each part is still tested in all three spellings against WHOLE, and `joined` is still tested in all three spellings against ANYWHERE and the extra words.
+>
+> In tests/callsign.test.ts add tests that these are accepted: 717, 455, 7175, PLAYER 717, TEAM 455, 7 1 7, ANNA L, 1337, 2026; and that these are still refused: A55, 5H1T, T1T, F U C K, A-S-S, ASSSS, TITT, PLAYER A55, TEAM 5H1T. Keep the existing tests; change one only if the new rules make it wrong, and say so in your summary.
+>
+> Follow .junie/AGENTS.md. Do not change any file other than src/callsign.ts and tests/callsign.test.ts. Finish only when `pnpm test` and `pnpm typecheck` both pass.

@@ -113,6 +113,7 @@ function setupSection(): HTMLElement {
   ]);
   const targetScore = input('number', String(settings.targetScore), { min: String(LIMITS.targetScore[0]), max: String(LIMITS.targetScore[1]) });
   const targetName = input('text', settings.targetName, { maxlength: String(LIMITS.targetName), placeholder: 'Empty shows "The house"' });
+  const bannedNames = input('text', settings.bannedNames.join(', '), { placeholder: 'Words separated by commas' });
   const signupUrl = input('url', settings.signupUrl, { placeholder: 'https://… (leave empty for no QR code)' });
   const signupLabel = input('text', settings.signupLabel, { maxlength: String(LIMITS.signupLabel) });
   const publicUrl = input('url', settings.publicUrl, { placeholder: 'https://… (only if this machine runs the game locally)' });
@@ -134,6 +135,7 @@ function setupSection(): HTMLElement {
       drill: drill.value === 'yes',
       targetScore: Number(targetScore.value),
       targetName: targetName.value,
+      bannedNames: bannedNames.value.split(/[,\s]+/),
       signupUrl: typedUrl,
       signupLabel: signupLabel.value,
       publicUrl: publicUrl.value,
@@ -164,6 +166,11 @@ function setupSection(): HTMLElement {
       field('Drill after the round', "The player's three slowest prompts again, once each, with no score.", drill),
       field('Score to beat', '0 for none. Shown on the start screen, the result and the board.', targetScore),
       field('Whose score it is', 'A guest, a team member, anyone at your event.', targetName),
+      field(
+        'Words not allowed in a callsign',
+        `Rude names are already swapped for a random callsign. Add up to ${LIMITS.bannedNames} words of your own, 3 to 12 letters each.`,
+        bannedNames,
+      ),
       field('Sign-up link', 'Shown as a QR code on the result screen.', signupUrl),
       field('Words next to the QR code', '', signupLabel),
       field(
