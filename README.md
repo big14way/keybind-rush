@@ -20,7 +20,9 @@ three prompts to learn.
 prompt of a round comes with its keys already lit on the on-screen keyboard, and a wrong key on it
 costs nothing: one press and a visitor knows how the game works. From the second prompt on the
 answer is from memory, and if you do not know it the keys light up after two seconds and pressing
-them still scores. So a visitor who knows no shortcuts finishes a round.
+them still scores. So a visitor who knows no shortcuts finishes a round. The first three prompts
+of every round need two keys at most, and for a general crowd staff can keep the whole round that
+way (Level, on the staff page, or `?level=simple` in the address).
 
 **Why a card.** JetBrains publishes its default keymap as a reference card, and its IDEs open it
 from the Help menu. Keybind Rush is that card played as a game: every answer is read from the same keymap,
@@ -33,7 +35,7 @@ were slowest on, with a button to practise them.
 |---|---|
 | A complete playable loop: start, play, clear ending | The live link: any key, a callsign, 60 seconds, a result with a score, a round title and the three prompts to learn |
 | A session under 3 minutes | A round is 60 seconds, with a callsign before it and a result after it |
-| Simple controls, no tutorial | "No tutorial" above. The Arena deck uses eight single keys; on a phone every answer is a tap |
+| Simple controls, no tutorial | "No tutorial" above. Every round opens on two-key shortcuts, and a staff setting keeps the whole round to two keys. The Arena deck uses eight single keys; on a phone every answer is a tap |
 | Booth-ready: resets cleanly, stays responsive during sustained use | "Real-speed run" in the table below: two hours of play with real key presses, 103 rounds, 0 page errors. A result left alone goes back to the start screen and the demo |
 | A useful gamer skill | Hotkey recall and combo execution under a clock, on a developer's real tool |
 | A local live leaderboard on a second monitor, without Wi-Fi | `board.html` in a second window; "Without a network" below |
@@ -48,14 +50,15 @@ were slowest on, with a button to practise them.
 - **JetBrains Air** (inside WebStorm): Junie's sessions show up in its Agent Sessions panel. Since
   task 7, a task's changes are left uncommitted and gone through in Air's Code Review in WebStorm
   before they are committed.
-- **Junie** (JetBrains' coding agent, command line, free Lite plan): given seventeen tasks so far: the
+- **Junie** (JetBrains' coding agent, command line, free Lite plan): given eighteen tasks so far: the
   score export, the take-home card link, key sequences in the round engine, picking the four tap
   options for a phone, what the small editor shows for each action, the tests for the platform
   module, the title a round earns, the round engine's once mode for the drill, saving a drill's
   result with the score, the day's drill summary, the per-prompt counts, the pauses after a
   timed-out prompt and a wrong key, the practise link from the card, the deck builder's use
   of the Windows tables, the first prompt that is shown with its answer, the score to beat
-  that staff can put up, and the check that keeps rude callsigns off the board. Each prompt, what Junie changed and what was checked afterwards is
+  that staff can put up, the check that keeps rude callsigns off the board, and the warm-up
+  with its two-key level. Each prompt, what Junie changed and what was checked afterwards is
   in `docs/junie-tasks.md`, and each has its own commit. Junie reads its rules from `.junie/AGENTS.md`.
 - The rest of the code so far was written with Claude Code.
 
@@ -125,6 +128,7 @@ by software).
 | Board for a second screen: today's scores, now playing, player counts | `board.html`, `src/board.ts`, `src/live.ts` | Works; checked by hand with two tabs in Chromium |
 | Staff page: setup, CSV download, closing the board, keyboard check | `staff.html`, `src/staff.ts`, `src/settings.ts`, `src/store.ts` | Works; checked by hand in Chromium. The keyboard check was tried with scripted key presses only |
 | Callsign check: a rude name (also spelled with digits, spaces or stretched letters) is swapped for a random callsign before it reaches the board; staff can add words of their own | `src/callsign.ts`, `tests/callsign.test.ts`, `src/staff.ts` | Works; 12 tests, and five names typed into the game by a script (a plain name and a number name kept, a rude one, a staff-banned one and an empty one swapped). A short built-in English list: it misses words, and it refuses a few real names that contain one |
+| A warm-up and a two-key level: the first three prompts of a round need two keys at most; with Level set to "Two keys at most" every prompt does (34 of the 59 macOS prompts of the IDE deck, 33 of 64 on Windows, 12 of the 30 Arena combos) | `src/engine/simple.ts`, `tests/simple.test.ts`, `src/engine/round.ts`, `src/staff.ts` | Works; 16 tests, the real decks tried over 300 shuffles each, and four scripted rounds in a browser (no prompt over two keys at the two-key level, on both decks). Both levels share one board |
 | A score to beat, set by staff: a name and a score shown on the start screen, in the result ("You beat ZED by 150.") and on the board, with a count of who beat it today | `src/target.ts`, `tests/target.test.ts`, `src/staff.ts` | Works; 12 tests, and one scripted round with a target set, looked at on all three screens |
 | QR codes, read back in tests by a separate QR reader | `src/ui/qr.ts`, `tests/qr.test.ts` | Tested; scanned off a laptop screen with an iPhone camera on 24 December 2026 |
 | Take-home card page and its link format | `card.html`, `src/card.ts`, `src/card-link.ts` | Works on the public address; opened on an iPhone from the QR code on 24 December 2026 |
@@ -167,7 +171,7 @@ Needs Node 22.18 or newer and pnpm.
 ```sh
 pnpm install
 pnpm dev         # play at the address it prints
-pnpm test        # 301 tests
+pnpm test        # 317 tests
 pnpm deck        # regenerate the deck from the keymap files
 pnpm typecheck
 ```

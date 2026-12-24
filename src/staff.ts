@@ -82,6 +82,10 @@ function setupSection(): HTMLElement {
     ['ide', DECKS.ide.title],
     ['arena', DECKS.arena.title],
   ]);
+  const level = select(settings.level, [
+    ['all', 'Every shortcut in the deck'],
+    ['simple', 'Two keys at most'],
+  ]);
   const eventName = input('text', settings.eventName, { maxlength: String(LIMITS.eventName), placeholder: 'Shown on the start screen and the board' });
   const seconds = input('number', String(settings.seconds), { min: String(LIMITS.seconds[0]), max: String(LIMITS.seconds[1]) });
   const lives = input('number', String(settings.lives), { min: String(LIMITS.lives[0]), max: String(LIMITS.lives[1]) });
@@ -124,6 +128,7 @@ function setupSection(): HTMLElement {
     settings = saveSettings({
       ...settings,
       deck: deck.value as BoothSettings['deck'],
+      level: level.value as BoothSettings['level'],
       eventName: eventName.value,
       seconds: Number(seconds.value),
       lives: Number(lives.value),
@@ -155,6 +160,7 @@ function setupSection(): HTMLElement {
       'div',
       { class: 's-grid' },
       field('Deck', 'Each deck has its own board.', deck),
+      field('Level', 'Two keys at most suits a general crowd. Both levels share one board, so pick before the day starts.', level),
       field('Event name', 'Optional.', eventName),
       field('Round length, seconds', `${LIMITS.seconds[0]} to ${LIMITS.seconds[1]}.`, seconds),
       field('Lives', '0 turns lives off: a wrong press then only shows the answer.', lives),

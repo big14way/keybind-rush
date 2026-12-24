@@ -1,6 +1,7 @@
 import { DECKS } from './decks/index.ts';
 import { type Attempt, InputReader, sameBinding } from './engine/input.ts';
 import { type PromptRecord, Round, type RoundEvent, type RoundSummary } from './engine/round.ts';
+import { simpleOnly } from './engine/simple.ts';
 import type { Binding, DeckEntry, Platform, Reach } from './engine/types.ts';
 import { openLiveLink } from './live.ts';
 import { detectPlatform, isLinux, keyboardLock, playable, takenByLinux } from './platform.ts';
@@ -191,11 +192,18 @@ function reach(): Reach {
 
 const onLinux = platform === 'win' && isLinux(navigator.userAgent, navigator.platform);
 
+/** How many prompts at the start of a round are two-key ones. */
+const WARM_UP = 3;
+
 function entriesForThisMachine(): DeckEntry[] {
-  return playable(deck.entries[platform], reach(), {
+  const entries = playable(deck.entries[platform], reach(), {
     functionKeys: settings.functionKeys,
     navigationKeys: settings.navigationKeys,
   }).filter((entry) => !blocked.has(entry.id) && !(onLinux && takenByLinux(entry)));
+  if (settings.level !== 'simple') return entries;
+  // The level staff pick for a general crowd: two keys at most. Never an empty deck.
+  const simple = simpleOnly(entries);
+  return simple.length > 0 ? simple : entries;
 }
 
 function capsFor(binding: Binding): Keycap[] {
@@ -530,6 +538,8 @@ function showPlay(demo = false, drilled: Drill | null = null): void {
         durationMs: demo ? DEMO_MS : settings.seconds * 1000,
         lives: demo ? 0 : settings.lives,
         seed: (demo ? null : settings.seed) ?? (Math.random() * 2 ** 31) | 0,
+        // Every round opens on two-key shortcuts; the three-key ones come once the player is going.
+        warmUp: WARM_UP,
         // A visitor's first prompt comes with its answer lit: that is the whole tutorial.
         teachFirst: !demo && !soak,
       });

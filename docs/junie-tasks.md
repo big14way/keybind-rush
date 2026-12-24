@@ -688,3 +688,40 @@ Second prompt:
 > In tests/callsign.test.ts add tests that these are accepted: 717, 455, 7175, PLAYER 717, TEAM 455, 7 1 7, ANNA L, 1337, 2026; and that these are still refused: A55, 5H1T, T1T, F U C K, A-S-S, ASSSS, TITT, PLAYER A55, TEAM 5H1T. Keep the existing tests; change one only if the new rules make it wrong, and say so in your summary.
 >
 > Follow .junie/AGENTS.md. Do not change any file other than src/callsign.ts and tests/callsign.test.ts. Finish only when `pnpm test` and `pnpm typecheck` both pass.
+
+## 18. A warm-up at the start of a round, and a two-key level (24 December 2026)
+
+- Why: the brief asks for "simple controls that anyone can understand instantly", and 25 of the 59 macOS prompts in the IDE deck need three keys at once. A visitor's first seconds should not be one of those, and staff at a general-crowd event should be able to leave them out.
+- Session: `session-261224-202759-5otq` (53 model calls, listed in WebStorm as "Add Simple-Prompt Warm-Up and Difficulty Settings"), model `junie-lite/gpt-6-luna`.
+- Files it changed: two new files, `src/engine/simple.ts` (31 lines) and `tests/simple.test.ts` (91 lines), plus `src/engine/round.ts` (+12, -1), `src/settings.ts` (+7, -1), `tests/round.test.ts` (+81) and `tests/settings.test.ts` (+20). Nothing else.
+- Checked afterwards: `warmUpFirst` was run from the command line on both real decks and both keymaps over 300 shuffles each (the first three prompts were two-key ones every time, no entry lost or repeated), and the first prompt of 2,000 rounds was counted to see that it still varies (ten different shortcuts, 188 to 236 times each). The change was then opened in JetBrains Air's Code Review in WebStorm (the five differences in `round.ts` and the differences in `settings.ts` stepped through, `round.test.ts` opened), and "All Tests" was run from WebStorm: 317 passed. Committed as Junie wrote it.
+- Used afterwards by Claude Code, in the next commit: every round asks for a warm-up of three, the game leaves out prompts that are not simple when the level is "Two keys at most", and the staff page has the Level choice. Scripted rounds in a headless browser then showed: with every shortcut on, two keys at most in the first three prompts and 11 three-key prompts among 40; at the two-key level (from the address and saved on the staff page) no prompt of 40 over two keys on the IDE deck and none of 14 on the Arena deck; 0 page errors.
+- Limits: both levels share one board, and the two-key level has fewer of the higher-scoring prompts, so staff should pick a level before the day starts. At that level the IDE deck asks 34 of its 59 macOS prompts (33 of 64 on Windows) and the Arena deck 12 of 30.
+
+Prompt:
+
+> The organisers ask for "simple controls that anyone can understand instantly". Many prompts in the decks need three keys at once. Two changes make the start of a round gentle, and let booth staff keep a whole round gentle for a general crowd: a warm-up at the start of every round, and a level setting. This task adds the pure parts; the screens are not part of it.
+>
+> Read src/engine/types.ts, src/engine/round.ts (promptOrder, RoundConfig, DEFAULT_ROUND and the place where the round's queue is filled), tests/round.test.ts, src/settings.ts and tests/settings.test.ts first.
+>
+> 1. A new file src/engine/simple.ts with named exports only:
+>    a. `isSimple(binding: Binding): boolean`. True for: a chord with at most one of meta, ctrl, alt and shift held (so one key alone, or one modifier and a key); any double tap; a sequence of at most two codes. False for everything else.
+>    b. `simpleOnly<T extends { keys: Binding }>(entries: readonly T[]): T[]`. The entries whose `keys` is simple, in their original order. Only `keys` is looked at, not `also`.
+>    c. `warmUpFirst<T extends { keys: Binding }>(order: readonly T[], count: number): T[]`. Returns a new array in which the first `count` simple entries of `order` (taken in the order they appear) come first, followed by every other entry in its original order. If there are fewer simple entries than `count`, all of them lead. A `count` that is zero, negative or not a finite number returns a copy of `order` unchanged; a fractional count is rounded down. The input array is never changed, and the result always has exactly the same entries as the input.
+>
+> 2. In src/engine/round.ts:
+>    a. RoundConfig gets `warmUp: number` with a one-line comment: how many prompts at the start of a round are simple ones when the deck has them. DEFAULT_ROUND.warmUp is 0, so every existing test keeps passing unchanged.
+>    b. The first time a round fills its queue, and only when `once` is false, the order from promptOrder is passed through warmUpFirst with the config's warmUp. Every later refill in the same round uses promptOrder alone, exactly as today. With `once` true nothing changes.
+>    c. Nothing else in the round changes: scoring, the taught first prompt, the rule that the same entry is not asked twice in a row, lives and timing all stay as they are.
+>
+> 3. In src/settings.ts:
+>    a. BoothSettings gets `level: 'all' | 'simple'` with a one-line comment (which prompts are asked: every shortcut in the deck, or only those with one key or one modifier and a key), placed after `deck`.
+>    b. DEFAULT_SETTINGS.level is 'all'. cleanSettings keeps 'simple' and turns anything else into 'all'.
+>    c. withQuery: `?level=simple` or `?level=all` overrides it for one visit. Add it to the comment above withQuery.
+>
+> 4. Tests:
+>    a. A new tests/simple.test.ts for the three functions: chords with zero, one, two and three modifiers; a double tap; sequences of one, two and three codes; simpleOnly keeping order and ignoring `also`; warmUpFirst with enough simple entries, with too few, with none, with count 0, a negative count, NaN, Infinity and 2.7, with an order that already starts with simple entries, and that the input is unchanged and no entry is lost or repeated.
+>    b. tests/round.test.ts, a new describe block "a warm-up": with warmUp 3 and a deck that mixes simple and three-key entries in every tier, the first three prompts of the round are simple; with warmUp 0 the order is the same as promptOrder gives today for the same seed; the prompts after the warm-up contain every other entry exactly once before the deck repeats; after the deck has been gone through once, the refill is not warmed up (it equals what promptOrder alone gives at that point for the same random stream, or show it by a deck where tier 1 has no simple entry: the first prompt after the refill is a tier 1 entry); with `once` true the given order is kept; warmUp together with teachFirst: the taught first prompt is a simple one.
+>    c. tests/settings.test.ts: the default, cleaning (a wrong value, a wrong type), the address override both ways, and saving and loading.
+>
+> Follow .junie/AGENTS.md. Do not change any file other than src/engine/simple.ts, src/engine/round.ts, src/settings.ts, tests/simple.test.ts, tests/round.test.ts and tests/settings.test.ts. Finish only when `pnpm test` and `pnpm typecheck` both pass.
