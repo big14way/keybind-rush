@@ -609,7 +609,7 @@ function startDrill(): void {
 function showDrillDone(summary: RoundSummary, played: Drill): void {
   const asked = played.entries.length;
   const fromMemory = summary.records.filter((record) => record.outcome === 'hit').length;
-  setDrill(played.rowId, asked, fromMemory, scoreStorage);
+  setDrill(played.rowId, { asked, before: played.before, fromMemory }, scoreStorage);
   show('result');
   sound.over();
 

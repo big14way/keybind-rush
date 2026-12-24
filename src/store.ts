@@ -14,6 +14,8 @@ export interface ScoreRow {
   at: number;
   /** The drill after the round: how many of the player's slowest prompts were asked again. Absent if no drill was played. */
   drillAsked?: number;
+  /** Of the prompts asked again in the drill, how many the player had answered from memory in the round itself. */
+  drillBefore?: number;
   /** How many of those the player answered from memory (before the hint) in the drill. */
   drillFromMemory?: number;
 }
@@ -28,7 +30,7 @@ export function dayOf(at: number): string {
 }
 
 export function toCsv(rows: readonly ScoreRow[]): string {
-  const header = 'name,score,hits,hinted,median_ms,best_streak,deck,platform,day,time,drill_asked,drill_from_memory';
+  const header = 'name,score,hits,hinted,median_ms,best_streak,deck,platform,day,time,drill_asked,drill_before,drill_from_memory';
   const csvField = (value: string | number): string => {
     const text = String(value);
     return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
@@ -49,6 +51,7 @@ export function toCsv(rows: readonly ScoreRow[]): string {
       dayOf(row.at),
       `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`,
       row.drillAsked ?? '',
+      row.drillBefore ?? '',
       row.drillFromMemory ?? '',
     ].map(csvField).join(',');
   });
@@ -77,8 +80,7 @@ export function saveScore(row: ScoreRow, storage: Pick<Storage, 'getItem' | 'set
 /** Writes a drill's result onto a saved score. Returns the stored rows. */
 export function setDrill(
   id: string,
-  asked: number,
-  fromMemory: number,
+  drill: { asked: number; before: number; fromMemory: number },
   storage: Pick<Storage, 'getItem' | 'setItem'> = localStorage,
 ): ScoreRow[] {
   const rows = loadScores(storage);
@@ -86,10 +88,11 @@ export function setDrill(
   if (index === -1) return rows;
 
   const cleanCount = (count: number) => Number.isFinite(count) && count >= 0 ? Math.floor(count) : 0;
-  const drillAsked = cleanCount(asked);
-  const drillFromMemory = Math.min(cleanCount(fromMemory), drillAsked);
+  const drillAsked = cleanCount(drill.asked);
+  const drillBefore = Math.min(cleanCount(drill.before), drillAsked);
+  const drillFromMemory = Math.min(cleanCount(drill.fromMemory), drillAsked);
   const updatedRows = rows.map((row, rowIndex) => rowIndex === index
-    ? { ...row, drillAsked, drillFromMemory }
+    ? { ...row, drillAsked, drillBefore, drillFromMemory }
     : row);
   try {
     storage.setItem(KEY, JSON.stringify(updatedRows));

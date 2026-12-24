@@ -312,3 +312,61 @@ Prompt:
 > Tests: update the existing toCsv expectations for the new header and the two new columns, and add tests for every bullet above (use a small in-memory storage object with getItem and setItem, as the existing tests do, plus one whose setItem throws and one that counts setItem calls). Also check that dayBoard and ranked give the same result for rows with and without the drill fields.
 >
 > Follow .junie/AGENTS.md. Do not change any file other than src/store.ts and tests/store.test.ts. Finish only when 'pnpm test' and 'pnpm typecheck' both pass (if typecheck fails only in a file you did not touch, say so and stop). Do not commit.
+
+## 10. The round's count for a drill, and a day's drill summary (24 December 2026)
+
+- Session: `session-261224-122341-ds9s`, model `junie-lite/gpt-6-luna` (free Junie Lite plan), 38 model calls. Started from the command line; listed in WebStorm under Agent Sessions.
+- Files it changed: `src/store.ts` (+9, -6), `tests/store.test.ts` (+23, -23), `src/main.ts` (the one call it was asked to change), new `src/drill-stats.ts` (41 lines) and `tests/drill-stats.test.ts` (81 lines). Nothing else.
+- Checked afterwards: before committing, all five files were gone through in WebStorm in JetBrains Air's Code Review; WebStorm marked nothing. The diff was also read against the prompt. "All Tests" run from WebStorm: 205 passed; `pnpm typecheck` passes. One scripted round and drill in Chromium saved `drillAsked`, `drillBefore` and `drillFromMemory` on the score, and the staff page showed the sentence built from them. Committed unchanged.
+
+Prompt:
+
+> After a round the game offers a short drill: the player's slowest prompts (up to three) are asked again once each. src/store.ts already saves how many were asked (drillAsked) and how many were answered from memory in the drill (drillFromMemory). Two things are missing: how many of those same prompts the player had answered from memory in the round itself, and a summary of a day's drills for the staff page.
+>
+> Read src/store.ts, tests/store.test.ts and the function showDrillDone in src/main.ts first.
+>
+> Part 1, in src/store.ts and tests/store.test.ts:
+> 1. ScoreRow gets one more optional field, between drillAsked and drillFromMemory:
+>    /** Of the prompts asked again in the drill, how many the player had answered from memory in the round itself. */
+>    drillBefore?: number;
+> 2. setDrill changes its signature to
+>    setDrill(id: string, drill: { asked: number; before: number; fromMemory: number }, storage: Pick<Storage, 'getItem' | 'setItem'> = localStorage): ScoreRow[]
+>    It writes drillAsked, drillBefore and drillFromMemory onto the matching row. `before` is cleaned exactly like `fromMemory`: floored, anything not finite or below 0 counts as 0, and never more than asked. Everything else about setDrill stays as it is.
+> 3. toCsv gets the column `drill_before` between `drill_asked` and `drill_from_memory`, empty when the field is absent. The header becomes
+>    name,score,hits,hinted,median_ms,best_streak,deck,platform,day,time,drill_asked,drill_before,drill_from_memory
+> 4. In src/main.ts change ONLY the one call of setDrill inside showDrillDone, to
+>    setDrill(played.rowId, { asked, before: played.before, fromMemory }, scoreStorage);
+>    Change nothing else in src/main.ts.
+>
+> Part 2, a new file src/drill-stats.ts with tests in tests/drill-stats.test.ts:
+>
+>    import type { ScoreRow } from './store.ts';
+>
+>    export interface DrillStats {
+>      /** Rounds in the rows given. */
+>      rounds: number;
+>      /** Rounds that were followed by a drill. */
+>      drills: number;
+>      /** Prompts asked again, over all drills. */
+>      asked: number;
+>      /** Of those, how many had been answered from memory in the round. */
+>      before: number;
+>      /** Of those, how many were answered from memory in the drill. */
+>      after: number;
+>    }
+>
+>    export function drillStats(rows: readonly ScoreRow[]): DrillStats
+>    export function drillLine(stats: DrillStats): string
+>
+>    drillStats: a row counts as a drill only if its drillAsked is a finite number of 1 or more (floored). For such a row, asked adds floor(drillAsked); before adds the row's drillBefore and after adds its drillFromMemory, each floored, each counted as 0 when missing, not finite or below 0, and each capped at that row's asked. Rows without a drill only add to rounds. It is a pure function: it does not read storage and does not change the rows.
+>
+>    drillLine gives the sentence the staff page shows. Exact texts:
+>    - stats.drills is 0: "No drill played yet."
+>    - otherwise: "{drills} of {rounds} rounds went on to the drill. Of the {asked} prompts asked again, {before} had been answered from memory in the round and {after} were in the drill."
+>      with "round" instead of "rounds" when rounds is 1, "prompt" instead of "prompts" when asked is 1, and "had been answered" / "were" replaced by "had been answered" / "was" when after is 1 (so: "... 0 had been answered from memory in the round and 1 was in the drill.").
+>    Example: drillLine({ rounds: 12, drills: 5, asked: 14, before: 3, after: 9 }) is
+>    "5 of 12 rounds went on to the drill. Of the 14 prompts asked again, 3 had been answered from memory in the round and 9 were in the drill."
+>
+> Tests: update the existing setDrill and toCsv tests for the new signature, field and column, and add tests for each rule above, including: no rows; rows with no drill; a mix; a row whose drillFromMemory or drillBefore is larger than its drillAsked; missing drillBefore on a drilled row; drillAsked of 0, NaN and 2.9; the example sentence word for word; each singular form; and that drillStats does not change the array it is given.
+>
+> Follow .junie/AGENTS.md. Do not change any file other than src/store.ts, tests/store.test.ts, src/drill-stats.ts, tests/drill-stats.test.ts, and the one line in src/main.ts named above. Finish only when 'pnpm test' and 'pnpm typecheck' both pass. Do not commit.
