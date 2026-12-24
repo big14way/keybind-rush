@@ -248,3 +248,31 @@ Prompt:
 > Tests: every example above for both decks (titles included, and nextTitle); the 30, 90, 15 and 5 second thresholds checked at each boundary (one below and exactly on); cleaned inputs (NaN, -3, 2.9, Infinity for fromMemory; NaN, 0, -5 for seconds); that level never goes down as fromMemory goes up from 0 to 40 for round lengths 5, 15, 30, 45, 60, 90 and 120; that the five titles of a deck are all different; that RANK_TITLES has an entry for every key of DECKS in src/decks/index.ts.
 >
 > Follow .junie/AGENTS.md. Do not change any other file. Finish only when 'pnpm test' and 'pnpm typecheck' both pass (if typecheck fails only in a file you did not touch, say so and stop). Do not commit.
+
+## 8. A "once" mode in the round engine, for the drill (24 December 2026)
+
+- Session: `session-261224-121401-edn0`, model `junie-lite/gpt-6-luna` (free Junie Lite plan), 36 model calls. Started from the command line; listed in WebStorm under Agent Sessions.
+- Files it changed: `src/engine/round.ts` (+18, -8), `tests/round.test.ts` (+154). Nothing else.
+- Checked afterwards: before committing, every difference in `round.ts` was stepped through in WebStorm in JetBrains Air's Code Review, and the new tests were opened there; WebStorm marked nothing. The diff was also read against the prompt; `pnpm test` (189 tests) and `pnpm typecheck` pass. Committed unchanged.
+
+Prompt:
+
+> Add a "once" mode to the round engine in src/engine/round.ts, with tests in tests/round.test.ts. The game will use it for a short drill after a round: the player's three slowest prompts are asked again, each one once, and the drill ends when the last has been answered.
+>
+> Read src/engine/round.ts and tests/round.test.ts first.
+>
+> Change:
+> 1. RoundConfig gets `once: boolean` with the doc comment "Ask each entry once, in the order given, and end the round when the last one is answered or skipped." DEFAULT_ROUND has once: false.
+> 2. The reason a round ends can now also be 'done': add it to the 'over' event's reason and to RoundSummary.reason (both become 'time' | 'lives' | 'done').
+> 3. When config.once is true:
+>    - prompts come in exactly the order of the entries passed to the constructor: no shuffling, no ordering by tier, no reshuffle, and the same entry is never asked twice, even if the entries array holds the same id twice in a row (ask every array element once, in order);
+>    - when the last entry is hit (with or without the hint) the events are the 'hit' event followed by { type: 'over', reason: 'done' }, with no 'prompt' event after it;
+>    - when the last entry is skipped by the timer the events are the 'skip' event followed by { type: 'over', reason: 'done' };
+>    - time running out still ends the round with reason 'time', and losing the last life still ends it with reason 'lives', exactly as today;
+>    - after it is over, state is 'over', current is null, and tick() and attempt() return [].
+>    Hints, wrong presses, sequences ('step' events), scoring, the lock after a hit and the summary work exactly as in an ordinary round.
+> 4. When config.once is false nothing changes. Every existing test must still pass without being edited.
+>
+> Tests to add (keep the existing ones as they are): the order of prompts in once mode for entries of mixed tiers given in an order that tier sorting would change; hit, hit, hit on three entries ends with 'done' and summary().reason === 'done' with three records; the last entry answered after its hint still ends with 'done' and its record's outcome is 'hinted'; the last entry skipped by the timer ends with 'done' and the record's outcome is 'skipped'; a skipped first entry is not asked again; time running out in once mode gives 'time'; lives running out in once mode gives 'lives'; a sequence entry in once mode gives 'step' events and then 'hit' and 'done'; nothing more happens after 'done'; one entry only (the shortest drill); and an ordinary round (once false) given three entries still goes on past three prompts.
+>
+> Follow .junie/AGENTS.md. Do not change any file other than src/engine/round.ts and tests/round.test.ts. If 'pnpm typecheck' fails in another file because of the wider reason type, do not edit that file: say which line fails and stop. Finish only when 'pnpm test' passes and 'pnpm typecheck' either passes or fails only as just described. Do not commit.

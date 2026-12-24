@@ -282,3 +282,157 @@ describe('Round', () => {
     expect(play()).toEqual(play());
   });
 });
+
+describe('Round once mode', () => {
+  it('shows entries in their given order regardless of tier', () => {
+    const entries = [deck[5]!, deck[1]!, deck[3]!];
+    const round = new Round(entries, { once: true, lockMs: 0, durationMs: 600_000 });
+    const prompts: string[] = [];
+    prompts.push(round.start(0)[0]!.type === 'prompt' ? round.current!.entry.id : '');
+
+    for (let i = 0; i < entries.length; i++) {
+      const current = round.current!;
+      const events = round.attempt(current.entry.keys as Chord, (i + 1) * 500);
+      if (i < entries.length - 1) {
+        const prompt = events.find((event) => event.type === 'prompt');
+        expect(prompt?.type).toBe('prompt');
+        if (prompt?.type === 'prompt') prompts.push(prompt.entry.id);
+      } else {
+        expect(types(events)).toEqual(['hit', 'over']);
+      }
+    }
+
+    expect(prompts).toEqual(entries.map((item) => item.id));
+  });
+
+  it('asks each duplicate-id array element once and in order', () => {
+    const entries = [entry('same', 3, 'KeyX'), entry('same', 1, 'KeyY'), entry('next', 2, 'KeyZ')];
+    const round = new Round(entries, { once: true, lockMs: 0, durationMs: 600_000 });
+    const promptCodes: string[] = [];
+    const initial = round.start(0)[0];
+    if (initial?.type === 'prompt') promptCodes.push((initial.entry.keys as Chord).code);
+
+    for (let i = 0; i < entries.length; i++) {
+      const current = round.current!;
+      const events = round.attempt(current.entry.keys as Chord, (i + 1) * 500);
+      for (const event of events) {
+        if (event.type === 'prompt') promptCodes.push((event.entry.keys as Chord).code);
+      }
+    }
+
+    expect(promptCodes).toEqual(['KeyX', 'KeyY', 'KeyZ']);
+    expect(round.summary().records).toHaveLength(3);
+  });
+
+  it('ends after the third hit with a done summary and three records', () => {
+    const entries = deck.slice(0, 3);
+    const round = new Round(entries, { once: true, lockMs: 0, durationMs: 600_000 });
+    round.start(0);
+    let events: RoundEvent[] = [];
+
+    for (let i = 0; i < entries.length; i++) {
+      const current = round.current!;
+      events = round.attempt(current.entry.keys as Chord, (i + 1) * 500);
+    }
+
+    expect(types(events)).toEqual(['hit', 'over']);
+    expect(events[1]).toEqual({ type: 'over', reason: 'done' });
+    expect(round.summary().reason).toBe('done');
+    expect(round.summary().records).toHaveLength(3);
+  });
+
+  it('ends with done when the last entry is answered after its hint', () => {
+    const round = new Round([deck[0]!], { once: true, hintAfterMs: 100, skipAfterMs: 1000 });
+    round.start(0);
+    const events = round.attempt(round.current!.entry.keys as Chord, 100);
+
+    expect(types(events)).toEqual(['hint', 'hit', 'over']);
+    expect(events[2]).toEqual({ type: 'over', reason: 'done' });
+    expect(round.summary().records[0]?.outcome).toBe('hinted');
+  });
+
+  it('ends with done when the last entry is skipped', () => {
+    const round = new Round([deck[0]!], { once: true, hintAfterMs: 50, skipAfterMs: 100 });
+    round.start(0);
+    const events = round.tick(100);
+
+    expect(types(events)).toEqual(['hint', 'skip', 'over']);
+    expect(events[2]).toEqual({ type: 'over', reason: 'done' });
+    expect(round.summary().records[0]?.outcome).toBe('skipped');
+  });
+
+  it('does not ask a skipped entry again', () => {
+    const entries = deck.slice(0, 3);
+    const round = new Round(entries, {
+      once: true, hintAfterMs: 5000, skipAfterMs: 100, lockMs: 0, durationMs: 600_000,
+    });
+    round.start(0);
+    const skippedId = round.current!.entry.id;
+    const skipped = round.tick(100);
+    expect(types(skipped)).toEqual(['skip', 'prompt']);
+    expect(round.current!.entry.id).toBe(entries[1]!.id);
+    const hit = round.attempt(round.current!.entry.keys as Chord, 200);
+    expect(hit.find((event) => event.type === 'prompt')).toMatchObject({
+      type: 'prompt', entry: entries[2],
+    });
+    expect(round.current!.entry.id).not.toBe(skippedId);
+  });
+
+  it('keeps time as the reason when the timer runs out', () => {
+    const round = new Round(deck.slice(0, 3), { once: true, durationMs: 100 });
+    round.start(0);
+
+    expect(types(round.tick(100))).toEqual(['over']);
+    expect(round.summary().reason).toBe('time');
+  });
+
+  it('keeps lives as the reason when the last life is lost', () => {
+    const round = new Round(deck.slice(0, 3), { once: true, lives: 1 });
+    round.start(0);
+
+    const events = round.attempt(WRONG, 100);
+    expect(types(events)).toEqual(['wrong', 'over']);
+    expect(events[1]).toEqual({ type: 'over', reason: 'lives' });
+    expect(round.summary().reason).toBe('lives');
+  });
+
+  it('supports sequence steps before ending on its final hit', () => {
+    const round = new Round([sequenceEntry(['KeyQ', 'KeyE'])], {
+      once: true, hintAfterMs: 5000, lockMs: 0,
+    });
+    round.start(0);
+
+    expect(types(round.attempt(chord('KeyQ'), 100))).toEqual(['step']);
+    const events = round.attempt(chord('KeyE'), 200);
+    expect(types(events)).toEqual(['hit', 'over']);
+    expect(events[1]).toEqual({ type: 'over', reason: 'done' });
+  });
+
+  it('finishes the shortest drill and ignores actions after done', () => {
+    const round = new Round([deck[0]!], { once: true, lockMs: 0 });
+    round.start(0);
+
+    const events = round.attempt(round.current!.entry.keys as Chord, 100);
+    expect(types(events)).toEqual(['hit', 'over']);
+    expect(round.state).toBe('over');
+    expect(round.current).toBeNull();
+    expect(round.tick(200)).toEqual([]);
+    expect(round.attempt(WRONG, 200)).toEqual([]);
+  });
+
+  it('continues past three prompts when once mode is disabled', () => {
+    const entries = deck.slice(0, 3);
+    const round = new Round(entries, { once: false, lockMs: 0, durationMs: 600_000 });
+    round.start(0);
+    let events: RoundEvent[] = [];
+
+    for (let i = 0; i < entries.length; i++) {
+      const current = round.current!;
+      events = round.attempt(current.entry.keys as Chord, (i + 1) * 500);
+    }
+
+    expect(types(events)).toEqual(['hit', 'prompt']);
+    expect(round.state).toBe('playing');
+    expect(round.current).not.toBeNull();
+  });
+});

@@ -12,6 +12,8 @@ export interface RoundConfig {
   skipAfterMs: number;
   /** After a hit, input is ignored for this long while the next prompt comes in. */
   lockMs: number;
+  /** Ask each entry once, in the order given, and end the round when the last one is answered or skipped. */
+  once: boolean;
   seed: number;
 }
 
@@ -21,6 +23,7 @@ export const DEFAULT_ROUND: RoundConfig = {
   hintAfterMs: 2_000,
   skipAfterMs: 8_000,
   lockMs: 220,
+  once: false,
   seed: 1,
 };
 
@@ -42,7 +45,7 @@ export type RoundEvent =
   | { type: 'hit'; record: PromptRecord; streak: number; score: number }
   | { type: 'wrong'; entry: DeckEntry; livesLeft: number }
   | { type: 'skip'; record: PromptRecord }
-  | { type: 'over'; reason: 'time' | 'lives' };
+  | { type: 'over'; reason: 'time' | 'lives' | 'done' };
 
 export interface RoundSummary {
   score: number;
@@ -56,7 +59,7 @@ export interface RoundSummary {
   /** Up to three prompts that went worst: skipped first, then hinted, then the slowest hits. */
   slowest: PromptRecord[];
   records: PromptRecord[];
-  reason: 'time' | 'lives';
+  reason: 'time' | 'lives' | 'done';
 }
 
 const TIER_FACTOR: Record<Tier, number> = { 1: 1, 2: 1.15, 3: 1.3 };
@@ -106,7 +109,7 @@ export class Round {
   private livesLeft: number;
   private totalWrong = 0;
   private scoreTotal = 0;
-  private overReason: 'time' | 'lives' = 'time';
+  private overReason: 'time' | 'lives' | 'done' = 'time';
   private readonly records: PromptRecord[] = [];
 
   constructor(entries: readonly DeckEntry[], config: Partial<RoundConfig> = {}) {
@@ -172,7 +175,7 @@ export class Round {
       };
       this.records.push(record);
       this.streak = 0;
-      events.push({ type: 'skip', record }, this.nextPrompt(now));
+      events.push({ type: 'skip', record }, ...this.advanceOrFinish(now));
     }
     return events;
   }
@@ -221,7 +224,7 @@ export class Round {
       this.records.push(record);
       events.push({ type: 'hit', record, streak: this.streak, score: this.scoreTotal });
       this.lockedUntil = now + this.config.lockMs;
-      events.push(this.nextPrompt(now));
+      events.push(...this.advanceOrFinish(now));
       return events;
     }
 
@@ -276,10 +279,12 @@ export class Round {
   }
 
   private nextPrompt(now: number): RoundEvent {
-    if (this.queue.length === 0) this.queue = promptOrder(this.entries, this.random);
+    if (this.queue.length === 0) {
+      this.queue = this.config.once ? [...this.entries] : promptOrder(this.entries, this.random);
+    }
     let entry = this.queue.shift() as DeckEntry;
     // Never show the same prompt twice in a row when the deck is reshuffled.
-    if (entry.id === this.currentEntry?.id && this.queue.length > 0) {
+    if (!this.config.once && entry.id === this.currentEntry?.id && this.queue.length > 0) {
       this.queue.push(entry);
       entry = this.queue.shift() as DeckEntry;
     }
@@ -292,7 +297,12 @@ export class Round {
     return { type: 'prompt', entry, index: this.promptIndex };
   }
 
-  private finish(reason: 'time' | 'lives'): RoundEvent {
+  private advanceOrFinish(now: number): RoundEvent[] {
+    if (this.config.once && this.queue.length === 0) return [this.finish('done')];
+    return [this.nextPrompt(now)];
+  }
+
+  private finish(reason: 'time' | 'lives' | 'done'): RoundEvent {
     this.phase = 'over';
     this.overReason = reason;
     this.currentEntry = null;
