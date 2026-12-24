@@ -36,3 +36,9 @@ export function playable(
     return true;
   });
 }
+
+/** The browser's Keyboard Lock call, where there is one (Chrome and Edge; not Safari, Firefox or Brave). */
+export function keyboardLock(nav: object = navigator): (() => Promise<void>) | null {
+  const keyboard = (nav as { keyboard?: { lock?: (codes?: string[]) => Promise<void> } }).keyboard;
+  return typeof keyboard?.lock === 'function' ? () => keyboard.lock!() : null;
+}

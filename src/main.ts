@@ -3,7 +3,7 @@ import { type Attempt, InputReader, sameBinding } from './engine/input.ts';
 import { type PromptRecord, Round, type RoundEvent, type RoundSummary } from './engine/round.ts';
 import type { Binding, DeckEntry, Platform, Reach } from './engine/types.ts';
 import { openLiveLink } from './live.ts';
-import { detectPlatform, playable } from './platform.ts';
+import { detectPlatform, keyboardLock, playable } from './platform.ts';
 import { encodeCard } from './card-link.ts';
 import { pickChoices } from './choices.ts';
 import { cardPageUrl, loadSettings, withQuery } from './settings.ts';
@@ -142,6 +142,20 @@ let hud: {
 // Helpers
 // ---------------------------------------------------------------------------------------------
 
+/**
+ * Fullscreen for the booth. Where the browser has Keyboard Lock (Chrome and Edge), the page also asks
+ * for the keys the browser normally keeps, so a stray "close tab" reaches the game instead of closing
+ * it. The lock ends by itself when fullscreen ends. It does not change which prompts are asked.
+ */
+async function goFullscreen(): Promise<void> {
+  try {
+    await document.documentElement.requestFullscreen();
+  } catch {
+    return;
+  }
+  await keyboardLock()?.().catch(() => undefined);
+}
+
 function reach(): Reach {
   const appWindow =
     matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches;
@@ -242,9 +256,7 @@ function showAttract(): void {
   const best = dayBoard(loadScores(scoreStorage), Date.now(), loadLocks(), DECK_ID).rows.slice(0, 5);
   const count = entriesForThisMachine().length;
   const fullscreen = el('button', { class: 'ghost', type: 'button' }, 'Fullscreen');
-  fullscreen.addEventListener('click', () => {
-    void document.documentElement.requestFullscreen?.().catch(() => undefined);
-  });
+  fullscreen.addEventListener('click', () => void goFullscreen());
   app.append(
     header(),
     el(

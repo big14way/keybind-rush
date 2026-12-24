@@ -5,7 +5,7 @@ import { DECKS } from './decks/index.ts';
 import { attemptMatches, InputReader } from './engine/input.ts';
 import type { DeckEntry, Platform } from './engine/types.ts';
 import { openLiveLink } from './live.ts';
-import { detectPlatform, playable } from './platform.ts';
+import { detectPlatform, keyboardLock, playable } from './platform.ts';
 import { type BoothSettings, cardPageUrl, LIMITS, loadSettings, saveSettings } from './settings.ts';
 import { dayBoard, dayOf, loadLocks, loadScores, replaceScores, setLock, toCsv, today } from './store.ts';
 import { clear, el } from './ui/dom.ts';
@@ -158,6 +158,13 @@ function setupSection(): HTMLElement {
           : 'Not set, and this machine runs the game locally, so no take-home card QR code is shown.',
         publicUrl,
       ),
+    ),
+    el(
+      'p',
+      { class: 's-hint' },
+      keyboardLock()
+        ? 'This browser can lock the keyboard in fullscreen: press Fullscreen on the start screen and a stray "close tab" reaches the game instead of closing it. Hold Esc to leave fullscreen.'
+        : 'This browser cannot lock the keyboard, so "close tab" still works in fullscreen; the game asks before closing during a round. Chrome and Edge can lock it.',
     ),
     el('div', { class: 's-actions' }, save),
   );
