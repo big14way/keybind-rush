@@ -5,6 +5,7 @@
 import { decodeCard } from './card-link.ts';
 import { DECKS, isDeckId } from './decks/index.ts';
 import type { DeckEntry, Platform } from './engine/types.ts';
+import { practiceQuery } from './practice.ts';
 import { clear, el } from './ui/dom.ts';
 import { keycaps } from './ui/labels.ts';
 import { registerOffline } from './offline.ts';
@@ -60,12 +61,18 @@ function render(showing?: Platform): void {
   const switcher = el('button', { type: 'button', class: 'c-switch' }, `Show the ${PLATFORM_NAME[other]} keys`);
   switcher.addEventListener('click', () => render(other));
 
+  // The game asks these same prompts again, once each: tapped on a phone, typed on a computer.
+  const shown = card.ids.filter((id) => deck[platform].some((candidate) => candidate.id === id));
+  const practise = practiceQuery(card.deck, platform, shown);
+  const practiseLabel = shown.length === 1 ? 'Practise this one' : shown.length === 2 ? 'Practise these two' : 'Practise these three';
+
   root.append(
     brand(),
     el('p', { class: 'eyebrow' }, card.name ? `${card.name} · ${card.score.toLocaleString('en-US')} points` : `${card.score.toLocaleString('en-US')} points`),
     el('h1', {}, card.ids.length === 1 ? 'One to learn before you come back' : 'To learn before you come back'),
     el('p', { class: 'c-lede' }, sameKeys ? 'These were your slowest in the round.' : `These were your slowest in the round. Keys shown for ${PLATFORM_NAME[platform]}.`),
     list,
+    ...(practise ? [el('a', { class: 'c-link is-main', href: `./${practise}` }, practiseLabel)] : []),
     ...(sameKeys ? [] : [switcher]),
     el(
       'p',

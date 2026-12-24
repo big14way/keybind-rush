@@ -4,6 +4,7 @@ import { type PromptRecord, Round, type RoundEvent, type RoundSummary } from './
 import type { Binding, DeckEntry, Platform, Reach } from './engine/types.ts';
 import { openLiveLink } from './live.ts';
 import { detectPlatform, keyboardLock, playable } from './platform.ts';
+import { practiceEntries } from './practice.ts';
 import { rankFor } from './rank.ts';
 import { encodeCard } from './card-link.ts';
 import { pickChoices } from './choices.ts';
@@ -90,7 +91,7 @@ const RESULT_GUARD_MS = 1_200;
 const DRILL_LIMIT_MS = 60_000;
 const NAME_LIMIT = 12;
 
-type Screen = 'attract' | 'demo' | 'name' | 'countdown' | 'play' | 'result';
+type Screen = 'attract' | 'demo' | 'name' | 'countdown' | 'play' | 'result' | 'practice';
 
 const app = document.getElementById('app') as HTMLElement;
 app.classList.toggle('is-touch', touch);
@@ -123,11 +124,14 @@ let round: Round | null = null;
 let lastSummary: RoundSummary | null = null;
 /** The drill after a round: the player's slowest prompts again, once each, with no score. */
 interface Drill {
-  rowId: string;
+  /** The saved score the drill belongs to; null for a practice opened from a take-home card. */
+  rowId: string | null;
   entries: DeckEntry[];
-  /** How many of them were answered from memory in the round itself. */
-  before: number;
+  /** How many of them were answered from memory in the round itself; null if there was no round. */
+  before: number | null;
 }
+/** Opened from a take-home card (?practice=...): that card's prompts, asked once each, nothing saved. */
+const practice: DeckEntry[] = soak ? [] : practiceEntries(query.get('practice'), deck.entries[platform]);
 /** Offered on the result screen. */
 let drillOffer: Drill | null = null;
 /** Being played now. */
@@ -220,7 +224,8 @@ function show(next: Screen): void {
   screen = next;
   screenSince = clock();
   // The demo is the play screen with a bot at the keys, so it shares the play screen's layout.
-  app.dataset.screen = next === 'demo' ? 'play' : next;
+  // The practice start is laid out like the callsign screen: one centred block.
+  app.dataset.screen = next === 'demo' ? 'play' : next === 'practice' ? 'name' : next;
   sound.muted = settings.mute || next === 'demo' || soak !== null;
   bot = null;
   drill = null;
@@ -591,10 +596,13 @@ const COUNT_WORD = ['none', 'one', 'two', 'three'];
 /** What the player can do from a result: drill the prompts that went worst, or play again. */
 function nextSteps(): HTMLElement {
   const these = drillOffer ? `these ${COUNT_WORD[drillOffer.entries.length] ?? drillOffer.entries.length}` : '';
+  // After a practice there has been no round yet on this device.
+  const round = drillOffer?.rowId === null ? 'play a full round' : 'play again';
   if (!touch) {
-    return el('p', { class: 'cta' }, drillOffer ? `Press Space to drill ${these} · Enter to play again` : 'Press Enter to play again');
+    return el('p', { class: 'cta' }, drillOffer ? `Press Space to drill ${these} · Enter to ${round}` : 'Press Enter to play again');
   }
   const again = againButton();
+  if (drillOffer?.rowId === null) again.textContent = 'Play a full round';
   if (!drillOffer) return again;
   again.classList.add('is-plain');
   const start = el('button', { class: 'big-button', type: 'button' }, `Drill ${these}`);
@@ -602,6 +610,31 @@ function nextSteps(): HTMLElement {
     if (clock() - screenSince >= RESULT_GUARD_MS) startDrill();
   });
   return el('div', { class: 'next-steps' }, start, again);
+}
+
+/** The first screen for someone who came from their take-home card. */
+function showPractice(): void {
+  show('practice');
+  const count = COUNT_WORD[practice.length] ?? String(practice.length);
+  const start = el('button', { class: 'big-button', type: 'button' }, 'Start');
+  start.addEventListener('click', () => startPractice());
+  app.append(
+    header(),
+    el(
+      'section',
+      { class: 'hero' },
+      el('p', { class: 'eyebrow' }, 'From your card'),
+      el('h1', {}, practice.length === 1 ? 'Your one, once more' : `Your ${count}, once each`),
+      el('p', { class: 'lede' }, `${touch ? deck.ledeTouch : deck.lede} No clock, no score, and nothing is saved.`),
+      touch ? start : el('p', { class: 'cta' }, 'Press Enter to start'),
+    ),
+  );
+}
+
+function startPractice(): void {
+  if (screen !== 'practice' || practice.length === 0) return;
+  callsign = '';
+  showPlay(false, { rowId: null, entries: practice, before: null });
 }
 
 function startDrill(): void {
@@ -613,9 +646,13 @@ function startDrill(): void {
 function showDrillDone(summary: RoundSummary, played: Drill): void {
   const asked = played.entries.length;
   const fromMemory = summary.records.filter((record) => record.outcome === 'hit').length;
-  setDrill(played.rowId, { asked, before: played.before, fromMemory }, scoreStorage);
+  if (played.rowId !== null && played.before !== null) {
+    setDrill(played.rowId, { asked, before: played.before, fromMemory }, scoreStorage);
+  }
   show('result');
   sound.over();
+  // A practice can be run again as often as the player likes.
+  if (played.rowId === null) drillOffer = played;
 
   const learn = el('ol', { class: 'learn' });
   for (const record of summary.records) learn.append(learnRow(record));
@@ -633,15 +670,19 @@ function showDrillDone(summary: RoundSummary, played: Drill): void {
           { class: 'result-main' },
           el('p', { class: 'eyebrow' }, 'Drill done'),
           el('h1', { class: 'result-score' }, `${fromMemory} of ${asked}`, el('span', { class: 'rank' }, 'from memory')),
-          el('p', { class: 'lede' }, `${callsign} · in the round it was ${played.before} of ${asked}`),
+          el(
+            'p',
+            { class: 'lede' },
+            played.before === null ? 'Practice from your card · nothing is saved' : `${callsign} · in the round it was ${played.before} of ${asked}`,
+          ),
         ),
       ),
-      el('h2', {}, 'The same prompts, straight after the round'),
+      el('h2', {}, played.rowId === null ? 'How each one went' : 'The same prompts, straight after the round'),
       learn,
       nextSteps(),
     ),
   );
-  if (resultSide) app.append(resultSide);
+  if (resultSide && played.rowId !== null) app.append(resultSide);
 }
 
 function code(address: string, label: string): HTMLElement {
@@ -897,6 +938,17 @@ function onKeyDown(event: KeyboardEvent): void {
     return;
   }
 
+  if (screen === 'practice') {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      startPractice();
+    } else if (event.key === 'Escape') {
+      event.preventDefault();
+      showAttract();
+    }
+    return;
+  }
+
   if (screen === 'name') {
     screenSince = now;
     if (event.key === 'Enter') {
@@ -1076,7 +1128,7 @@ function step(): void {
     if (screen === 'result' && !soak.finished) showPlay();
   } else if (screen === 'result' && now - screenSince > RESULT_IDLE_MS) {
     showAttract();
-  } else if (screen === 'name' && now - screenSince > NAME_IDLE_MS) {
+  } else if ((screen === 'name' || screen === 'practice') && now - screenSince > NAME_IDLE_MS) {
     // Someone started and walked away.
     showAttract();
   } else if (screen === 'attract' && now - screenSince > DEMO_AFTER_MS && document.visibilityState === 'visible') {
@@ -1135,7 +1187,8 @@ if (soak) {
   showPlay();
   soakLoop();
 } else {
-  showAttract();
+  if (practice.length > 0) showPractice();
+  else showAttract();
   requestAnimationFrame(frame);
 }
 

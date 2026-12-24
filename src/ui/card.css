@@ -82,6 +82,12 @@
   cursor: pointer;
 }
 
+.c-link.is-main {
+  color: var(--ink);
+  background: var(--hint);
+  border-color: var(--hint);
+}
+
 .c-foot {
   margin: 8px 0 0;
   color: var(--muted);

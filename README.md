@@ -32,7 +32,8 @@ Four pages:
 - the staff page (`staff.html`): deck, machine setup, score download as CSV, closing the day's board,
   deleting scores, and a keyboard check that leaves out any shortcut this machine swallows;
 - the take-home card (`card.html`): opened on a phone from the QR code, it shows the player's three
-  prompts and stores nothing.
+  prompts and stores nothing. Its "Practise these three" button opens the game on those three
+  prompts, once each, tapped on a phone or typed on a computer; nothing is saved.
 
 **Without a network.** Open any one of the four pages once while online and the browser keeps all of
 them: after that the game, the board and the staff page load and run with the cable out, and scores
@@ -48,12 +49,13 @@ which shortcuts reach the game on Windows.
 | IDE deck: 59 macOS and 64 Windows/Linux prompts | `src/decks/ide.generated.ts` | Generated, tested |
 | Deck generator | `tools/` | Reads JetBrains' own keymap files; nothing is typed by hand |
 | Arena deck: 8 abilities, 30 combos | `src/decks/arena.ts` | Tested; names are our own |
-| Round engine: prompts, hints, lives, streaks, scoring, key sequences | `src/engine/` | Tested |
+| Round engine: prompts, hints, lives, streaks, scoring, key sequences. Presses are ignored for a moment after a prompt times out and after a wrong key, so a late answer or a mistaken combo costs one life at most | `src/engine/` | Tested |
 | Play screen with an on-screen keyboard that lights the answer | `src/main.ts`, `src/ui/` | Works; checked by hand in Chromium |
 | A small editor beside each IDE prompt that shows what the last correct answer does (a line duplicated, a rename, a breakpoint, a search box) | `src/editor-effects.ts`, `src/ui/editor.ts` | 22 effects, each tested; checked by hand in Chromium. Left out on upright screens under 800 px tall |
 | A title for the round on the result screen, from answers given from memory only | `src/rank.ts`, `src/main.ts` | Tested; checked by hand in Chromium |
 | A drill after the round: the player's slowest prompts (up to three) once each, with no clock, score or lives; the result is saved with the score and is in the CSV (`drill_asked`, `drill_before`, `drill_from_memory`), and the staff page adds up the day's drills in one sentence. Staff can turn it off | `src/engine/round.ts` (once mode), `src/store.ts`, `src/drill-stats.ts`, `src/main.ts` | Tested; one scripted run each in Chromium with keys and with taps in a phone-sized frame. Not yet played by a person |
 | Prompt counts: for each day and deck, how often each prompt was met, answered from memory, answered with the hint or skipped. The board names the day's least known prompt once it has been met five times, the staff page lists five and downloads the counts as CSV | `src/tally.ts`, `src/board.ts`, `src/staff.ts`, `src/main.ts` | Tested; one scripted round in Chromium wrote its counts, and the board and staff lines were checked there with counts typed in by hand |
+| Practice from the take-home card: the card's prompts asked once each, no score, nothing saved | `src/practice.ts`, `src/card.ts`, `src/main.ts` | Tested; one scripted run each in Chromium with keys and with taps in a phone-sized frame, from the card's own button |
 | Demo on an idle start screen: a bot plays through the same engine | `src/main.ts` | Works; checked by hand in Chromium |
 | Touch mode for phones and tablets | `src/main.ts`, `src/choices.ts` | Works in a phone-sized frame in Chromium with scripted taps, and on one real phone (an iPhone 17, played by the builder on 24 December 2026) |
 | Board for a second screen: today's scores, now playing, player counts | `board.html`, `src/board.ts`, `src/live.ts` | Works; checked by hand with two tabs in Chromium |
@@ -96,7 +98,7 @@ Needs Node 22.18 or newer and pnpm.
 ```sh
 pnpm install
 pnpm dev         # play at the address it prints
-pnpm test        # 218 tests
+pnpm test        # 245 tests
 pnpm deck        # regenerate the deck from the keymap files
 pnpm typecheck
 ```
@@ -113,11 +115,12 @@ shortcuts, `?nav=1` if the keyboard has Delete/Home/End keys, `?mute=1`, `?drill
 - **JetBrains Air** (inside WebStorm): Junie's sessions show up in its Agent Sessions panel. Since
   task 7, a task's changes are left uncommitted and gone through in Air's Code Review in WebStorm
   before they are committed.
-- **Junie** (JetBrains' coding agent, command line, free Lite plan): given eleven tasks so far: the
+- **Junie** (JetBrains' coding agent, command line, free Lite plan): given thirteen tasks so far: the
   score export, the take-home card link, key sequences in the round engine, picking the four tap
   options for a phone, what the small editor shows for each action, the tests for the platform
   module, the title a round earns, the round engine's once mode for the drill, saving a drill's
-  result with the score, the day's drill summary, and the per-prompt counts. Each prompt, what Junie changed and what was checked afterwards is
+  result with the score, the day's drill summary, the per-prompt counts, the pauses after a
+  timed-out prompt and a wrong key, and the practise link from the card. Each prompt, what Junie changed and what was checked afterwards is
   in `docs/junie-tasks.md`, and each has its own commit. Junie reads its rules from `.junie/AGENTS.md`.
 - The rest of the code so far was written with Claude Code.
 
