@@ -1,0 +1,60 @@
+import { describe, expect, it } from 'vitest';
+import { cleanSettings, cleanUrl, DEFAULT_SETTINGS, loadSettings, saveSettings, withQuery } from '../src/settings.ts';
+
+function memoryStorage(initial: Record<string, string> = {}) {
+  const data = new Map(Object.entries(initial));
+  return {
+    getItem: (key: string) => data.get(key) ?? null,
+    setItem: (key: string, value: string) => void data.set(key, value),
+  };
+}
+
+describe('booth settings', () => {
+  it('gives the defaults when nothing is stored or the stored data is broken', () => {
+    expect(loadSettings(memoryStorage())).toEqual(DEFAULT_SETTINGS);
+    expect(loadSettings(memoryStorage({ 'keybind-rush.settings.v1': '{oops' }))).toEqual(DEFAULT_SETTINGS);
+    expect(cleanSettings('a string')).toEqual(DEFAULT_SETTINGS);
+  });
+
+  it('keeps numbers inside their limits', () => {
+    expect(cleanSettings({ seconds: 5 }).seconds).toBe(10);
+    expect(cleanSettings({ seconds: 9999 }).seconds).toBe(180);
+    expect(cleanSettings({ seconds: 'abc' }).seconds).toBe(60);
+    expect(cleanSettings({ lives: -2 }).lives).toBe(0);
+    expect(cleanSettings({ lives: 3.6 }).lives).toBe(4);
+  });
+
+  it('trims and shortens text', () => {
+    expect(cleanSettings({ eventName: '  Demo   Day  ' }).eventName).toBe('Demo Day');
+    expect(cleanSettings({ eventName: 'x'.repeat(200) }).eventName).toHaveLength(40);
+    expect(cleanSettings({ signupLabel: '   ' }).signupLabel).toBe(DEFAULT_SETTINGS.signupLabel);
+  });
+
+  it('accepts only web links for the QR code', () => {
+    expect(cleanUrl('https://example.com/join')).toBe('https://example.com/join');
+    expect(cleanUrl('  http://example.com  ')).toBe('http://example.com/');
+    expect(cleanUrl('javascript:alert(1)')).toBe('');
+    expect(cleanUrl('example.com')).toBe('');
+    expect(cleanUrl(42)).toBe('');
+  });
+
+  it('drops anything in the blocked list that is not an action id, and repeats', () => {
+    expect(cleanSettings({ blocked: ['Find', 7, 'Find', null, 'Replace'] }).blocked).toEqual(['Find', 'Replace']);
+  });
+
+  it('saves and loads the same settings', () => {
+    const storage = memoryStorage();
+    const saved = saveSettings({ ...DEFAULT_SETTINGS, eventName: 'Booth 4', lives: 0, keymap: 'win', blocked: ['Find'] }, storage);
+    expect(loadSettings(storage)).toEqual(saved);
+    expect(saved.keymap).toBe('win');
+  });
+
+  it('lets the address override stored settings for one visit', () => {
+    const stored = { ...DEFAULT_SETTINGS, seconds: 90, mute: false };
+    const session = withQuery(stored, new URLSearchParams('seconds=20&mute=1&keymap=win&fkeys=0&nav=1&seed=7'));
+    expect(session).toMatchObject({ seconds: 20, mute: true, keymap: 'win', functionKeys: false, navigationKeys: true, seed: 7 });
+    expect(withQuery(stored, new URLSearchParams('')).seed).toBeNull();
+    expect(withQuery(stored, new URLSearchParams('')).seconds).toBe(90);
+    expect(withQuery(stored, new URLSearchParams('keymap=dvorak')).keymap).toBe('auto');
+  });
+});

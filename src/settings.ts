@@ -1,0 +1,125 @@
+// What booth staff can change on a machine. Kept in the browser's own storage, so a machine
+// keeps its setup across restarts and never needs a network.
+
+export interface BoothSettings {
+  /** Shown on the start screen and the board, for example "Demo Day Lagos". Empty for none. */
+  eventName: string;
+  seconds: number;
+  /** 0 turns lives off. */
+  lives: number;
+  keymap: 'auto' | 'mac' | 'win';
+  /** F1 to F12 can be pressed on this keyboard. */
+  functionKeys: boolean;
+  /** The keyboard has Delete, Home and End keys. null means: decide from the keymap. */
+  navigationKeys: boolean | null;
+  /** Show an fn keycap next to F-keys in hints (Mac laptops). */
+  fnHint: boolean;
+  mute: boolean;
+  /** Where the QR code on the result screen leads, for example a sign-up page. Empty for no code. */
+  signupUrl: string;
+  /** The words next to that QR code. */
+  signupLabel: string;
+  /** Action ids that staff found do not reach the game on this machine. */
+  blocked: string[];
+}
+
+export const DEFAULT_SETTINGS: BoothSettings = {
+  eventName: '',
+  seconds: 60,
+  lives: 3,
+  keymap: 'auto',
+  functionKeys: true,
+  navigationKeys: null,
+  fnHint: true,
+  mute: false,
+  signupUrl: '',
+  signupLabel: 'Scan to sign up',
+  blocked: [],
+};
+
+export const LIMITS = { seconds: [10, 180], lives: [0, 9], eventName: 40, signupLabel: 40 } as const;
+
+const KEY = 'keybind-rush.settings.v1';
+
+const clamp = (value: unknown, [min, max]: readonly [number, number], fallback: number): number => {
+  const number = typeof value === 'number' ? value : typeof value === 'string' && value.trim() !== '' ? Number(value) : NaN;
+  return Number.isFinite(number) ? Math.min(max, Math.max(min, Math.round(number))) : fallback;
+};
+
+const text = (value: unknown, limit: number, fallback: string): string =>
+  typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().slice(0, limit) : fallback;
+
+/** Only http and https links are kept: the link ends up in a QR code that strangers scan. */
+export function cleanUrl(value: unknown): string {
+  if (typeof value !== 'string' || value.trim() === '') return '';
+  try {
+    const url = new URL(value.trim());
+    return url.protocol === 'https:' || url.protocol === 'http:' ? url.href : '';
+  } catch {
+    return '';
+  }
+}
+
+/** Turns anything (old data, hand-edited data, nothing) into valid settings. */
+export function cleanSettings(input: unknown): BoothSettings {
+  const raw = (typeof input === 'object' && input !== null ? input : {}) as Record<string, unknown>;
+  const d = DEFAULT_SETTINGS;
+  const flag = (value: unknown, fallback: boolean) => (typeof value === 'boolean' ? value : fallback);
+  return {
+    eventName: text(raw.eventName, LIMITS.eventName, d.eventName),
+    seconds: clamp(raw.seconds, LIMITS.seconds, d.seconds),
+    lives: clamp(raw.lives, LIMITS.lives, d.lives),
+    keymap: raw.keymap === 'mac' || raw.keymap === 'win' ? raw.keymap : 'auto',
+    functionKeys: flag(raw.functionKeys, d.functionKeys),
+    navigationKeys: typeof raw.navigationKeys === 'boolean' ? raw.navigationKeys : null,
+    fnHint: flag(raw.fnHint, d.fnHint),
+    mute: flag(raw.mute, d.mute),
+    signupUrl: cleanUrl(raw.signupUrl),
+    signupLabel: text(raw.signupLabel, LIMITS.signupLabel, d.signupLabel) || d.signupLabel,
+    blocked: Array.isArray(raw.blocked) ? [...new Set(raw.blocked.filter((id): id is string => typeof id === 'string'))] : [],
+  };
+}
+
+export function loadSettings(storage: Pick<Storage, 'getItem'> = localStorage): BoothSettings {
+  try {
+    return cleanSettings(JSON.parse(storage.getItem(KEY) ?? 'null'));
+  } catch {
+    return cleanSettings(null);
+  }
+}
+
+/** Returns what was stored, after cleaning. */
+export function saveSettings(settings: BoothSettings, storage: Pick<Storage, 'setItem'> = localStorage): BoothSettings {
+  const clean = cleanSettings(settings);
+  try {
+    storage.setItem(KEY, JSON.stringify(clean));
+  } catch {
+    // Storage blocked: the settings still apply until the page is closed.
+  }
+  return clean;
+}
+
+export interface SessionSettings extends BoothSettings {
+  /** A fixed prompt order, for tests and demos. */
+  seed: number | null;
+}
+
+/**
+ * The address can override stored settings for one visit, without saving anything:
+ *   ?keymap=mac|win  ?seconds=60  ?lives=3  ?fkeys=0  ?nav=1  ?fn=0  ?mute=1  ?seed=123
+ */
+export function withQuery(settings: BoothSettings, query: URLSearchParams): SessionSettings {
+  const next: Record<string, unknown> = { ...settings };
+  if (query.has('keymap')) next.keymap = query.get('keymap');
+  if (query.has('seconds')) next.seconds = query.get('seconds');
+  if (query.has('lives')) next.lives = query.get('lives');
+  if (query.has('fkeys')) next.functionKeys = query.get('fkeys') !== '0';
+  if (query.has('nav')) next.navigationKeys = query.get('nav') === '1';
+  if (query.has('fn')) next.fnHint = query.get('fn') !== '0';
+  if (query.has('mute')) next.mute = query.get('mute') === '1';
+  const seed = Number(query.get('seed'));
+  return {
+    ...cleanSettings(next),
+    seed: query.has('seed') && Number.isFinite(seed) ? Math.min(2 ** 31 - 1, Math.max(0, Math.floor(seed))) : null,
+  };
+}

@@ -4,6 +4,7 @@ import { type PromptRecord, Round, type RoundEvent, type RoundSummary } from './
 import type { Binding, DeckEntry, Platform, Reach } from './engine/types.ts';
 import { openLiveLink } from './live.ts';
 import { detectPlatform, playable } from './platform.ts';
+import { loadSettings, withQuery } from './settings.ts';
 import { loadScores, ranked, saveScore, type ScoreRow, today } from './store.ts';
 import { clear, el } from './ui/dom.ts';
 import { createKeyboard, type OnScreenKeyboard } from './ui/keyboard.ts';
@@ -11,32 +12,22 @@ import { type Keycap, keycaps } from './ui/labels.ts';
 import { createSound } from './ui/sound.ts';
 
 // ---------------------------------------------------------------------------------------------
-// Settings. Query parameters let booth staff adjust a machine without a build:
-//   ?keymap=mac|win  ?seconds=60  ?lives=3  ?fkeys=0  ?nav=1  ?fn=0  ?seed=123  ?mute=1
+// Settings: what staff saved on this machine (see staff.html), with overrides from the address.
 // ---------------------------------------------------------------------------------------------
 
 const query = new URLSearchParams(location.search);
-const numberParam = (name: string, fallback: number, min: number, max: number): number => {
-  const value = Number(query.get(name));
-  return query.has(name) && Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : fallback;
-};
-
-const keymapParam = query.get('keymap');
+const stored = withQuery(loadSettings(), query);
 const platform: Platform =
-  keymapParam === 'mac' || keymapParam === 'win'
-    ? keymapParam
-    : detectPlatform(navigator.userAgent, navigator.platform);
+  stored.keymap === 'auto' ? detectPlatform(navigator.userAgent, navigator.platform) : stored.keymap;
 
 const settings = {
-  seconds: numberParam('seconds', 60, 10, 180),
-  lives: numberParam('lives', 3, 0, 9),
-  functionKeys: query.get('fkeys') !== '0',
+  ...stored,
   // Laptop keyboards, and most Mac keyboards, have no Delete/Home/End block.
-  navigationKeys: query.has('nav') ? query.get('nav') === '1' : platform === 'win',
+  navigationKeys: stored.navigationKeys ?? platform === 'win',
   // On a Mac laptop F1 to F12 need Fn held, so the hint shows an fn keycap.
-  fnHint: platform === 'mac' && query.get('fn') !== '0',
-  seed: query.has('seed') ? numberParam('seed', 1, 0, 2 ** 31) : null,
+  fnHint: platform === 'mac' && stored.fnHint,
 };
+const blocked = new Set(settings.blocked);
 
 const DECK_ID = 'ide';
 const RESULT_IDLE_MS = 30_000;
@@ -47,7 +38,7 @@ type Screen = 'attract' | 'name' | 'countdown' | 'play' | 'result';
 
 const app = document.getElementById('app') as HTMLElement;
 const sound = createSound();
-sound.muted = query.get('mute') === '1';
+sound.muted = settings.mute;
 const reader = new InputReader();
 const link = openLiveLink();
 let lastLiveSent = 0;
@@ -92,7 +83,7 @@ function entriesForThisMachine(): DeckEntry[] {
   return playable(IDE_DECK[platform], reach(), {
     functionKeys: settings.functionKeys,
     navigationKeys: settings.navigationKeys,
-  });
+  }).filter((entry) => !blocked.has(entry.id));
 }
 
 function capsFor(binding: Binding): Keycap[] {
@@ -176,7 +167,11 @@ function showAttract(): void {
     el(
       'section',
       { class: 'hero' },
-      el('p', { class: 'eyebrow' }, `${settings.seconds} seconds · ${count} real IDE shortcuts`),
+      el(
+        'p',
+        { class: 'eyebrow' },
+        `${settings.eventName ? `${settings.eventName} · ` : ''}${settings.seconds} seconds · ${count} real IDE shortcuts`,
+      ),
       el('h1', {}, 'How many shortcuts', el('br'), 'do your hands know?'),
       el(
         'p',
