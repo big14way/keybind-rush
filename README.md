@@ -58,6 +58,7 @@ which shortcuts reach the game on Windows.
 | Take-home card page and its link format | `card.html`, `src/card.ts`, `src/card-link.ts` | Works on the public address; not yet opened from a phone |
 | Soak test: 1,000 rounds per deck by a bot, 0 errors, element count flat (never above 109), memory estimate not growing | `/?soak=1000`, `data/soak/` | Run on 24 December 2026 on macOS; a fast clock, not real hours |
 | Works offline after one visit; installable | `src/offline-worker.js`, `vite.config.ts`, `public/` | Checked on 24 December 2026 in Chromium: opened one page from a local server, stopped the server, then loaded and used all four pages |
+| Fullscreen asks for Keyboard Lock, so a stray "close tab" reaches the game instead of closing it | `src/main.ts`, `src/platform.ts` | Written and unit-tested against a stand-in; **not tried in a browser that has Keyboard Lock** (Chrome, Edge). The test machine's browser has none, and there the game asks before closing during a round |
 | Key-delivery table for macOS | `data/delivery/macos-chromium.json` | 77 combinations measured |
 
 ## Where the shortcuts come from
@@ -91,7 +92,7 @@ Needs Node 22.18 or newer and pnpm.
 ```sh
 pnpm install
 pnpm dev         # play at the address it prints
-pnpm test        # 150 tests
+pnpm test        # 168 tests
 pnpm deck        # regenerate the deck from the keymap files
 pnpm typecheck
 ```
@@ -105,9 +106,9 @@ shortcuts, `?nav=1` if the keyboard has Delete/Home/End keys, `?mute=1`, `?touch
 - **WebStorm**: the project is a WebStorm project. `.idea/runConfigurations/` holds shared run
   configurations for the dev server, the build, the deck generator, the type check, all tests, and
   debugging in the browser.
-- **Junie** (JetBrains' coding agent, command line, free Lite plan): given five tasks so far: the score
+- **Junie** (JetBrains' coding agent, command line, free Lite plan): given six tasks so far: the score
   export, the take-home card link, key sequences in the round engine, picking the four tap options
-  for a phone, and what the small editor shows for each action. Each prompt, what Junie changed and what was checked afterwards is
+  for a phone, what the small editor shows for each action, and the tests for the platform module. Each prompt, what Junie changed and what was checked afterwards is
   in `docs/junie-tasks.md`, and each has its own commit. Junie reads its rules from `.junie/AGENTS.md`.
 - The rest of the code so far was written with Claude Code.
 
