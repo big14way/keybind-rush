@@ -52,6 +52,12 @@ describe('scoring', () => {
   });
 });
 
+describe('round defaults', () => {
+  it('uses the configured default skip grace and wrong-input lock', () => {
+    expect(new Round(deck).config).toMatchObject({ skipGraceMs: 700, wrongLockMs: 350 });
+  });
+});
+
 describe('prompt order', () => {
   it('shows tier 1 first, then 2, then 3, and is the same for the same seed', () => {
     const order = promptOrder(deck, createRng(3)).map((e) => e.tier);
@@ -112,7 +118,7 @@ describe('Round', () => {
   });
 
   it('charges a life and resets a partial sequence on a wrong press, ignoring alternatives', () => {
-    const { round } = startedSequence(['KeyQ', 'KeyE', 'KeyR']);
+    const { round } = startedSequence(['KeyQ', 'KeyE', 'KeyR'], { wrongLockMs: 0 });
     expect(types(round.attempt(chord('KeyQ'), 100))).toEqual(['step']);
     expect(types(round.attempt(WRONG, 200))).toEqual(['wrong', 'hint']);
     expect(round.lives).toBe(2);
@@ -127,7 +133,7 @@ describe('Round', () => {
   });
 
   it('does not accept a sequence key when Shift is held', () => {
-    const { round } = startedSequence(['KeyQ', 'KeyE']);
+    const { round } = startedSequence(['KeyQ', 'KeyE'], { wrongLockMs: 0 });
     expect(types(round.attempt(chord('KeyQ', 'shift'), 100))).toEqual(['wrong', 'hint']);
     expect(round.current?.step).toBe(0);
     expect(round.lives).toBe(2);
@@ -176,8 +182,105 @@ describe('Round', () => {
     expect(round.current!.hintShown).toBe(true);
   });
 
+  it('ignores presses during skip grace, then counts one after grace ends', () => {
+    const { round } = started({ hintAfterMs: 5000, skipAfterMs: 1000, skipGraceMs: 300, wrongLockMs: 0 });
+    const skipped = round.tick(1000);
+    expect(types(skipped)).toEqual(['skip', 'prompt']);
+    const currentId = round.current!.entry.id;
+
+    expect(round.attempt(WRONG, 1100)).toEqual([]);
+    expect(round.lives).toBe(3);
+    expect(round.current!.entry.id).toBe(currentId);
+    expect(types(round.attempt(WRONG, 1301))).toEqual(['wrong', 'hint']);
+    expect(round.lives).toBe(2);
+  });
+
+  it('accepts a press exactly when skip grace ends', () => {
+    const { round } = started({ hintAfterMs: 5000, skipAfterMs: 1000, skipGraceMs: 300, wrongLockMs: 0 });
+    round.tick(1000);
+
+    expect(types(round.attempt(WRONG, 1300))).toEqual(['wrong', 'hint']);
+    expect(round.lives).toBe(2);
+  });
+
+  it('ignores both late keys from a skipped two-key combo during skip grace', () => {
+    const next = entry('next', 1, 'KeyA');
+    const round = new Round([sequenceEntry(['KeyQ', 'KeyE']), next], {
+      once: true, hintAfterMs: 5000, skipAfterMs: 1000, skipGraceMs: 700,
+    });
+    round.start(0);
+
+    expect(types(round.tick(1000))).toEqual(['skip', 'prompt']);
+    expect(round.current!.entry).toBe(next);
+    expect(round.attempt(chord('KeyQ'), 1050)).toEqual([]);
+    expect(round.attempt(chord('KeyE'), 1100)).toEqual([]);
+    expect(round.lives).toBe(3);
+    expect(round.current!.entry).toBe(next);
+  });
+
+  it('ignores another wrong press during wrong lock, then accepts one after it', () => {
+    const { round } = started({ wrongLockMs: 350 });
+    expect(types(round.attempt(WRONG, 100))).toEqual(['wrong', 'hint']);
+    expect(round.attempt(WRONG, 200)).toEqual([]);
+    expect(round.lives).toBe(2);
+    expect(types(round.attempt(WRONG, 451))).toEqual(['wrong']);
+    expect(round.lives).toBe(1);
+  });
+
+  it('accepts a wrong press exactly when wrong lock ends', () => {
+    const { round } = started({ wrongLockMs: 350 });
+    round.attempt(WRONG, 100);
+
+    expect(types(round.attempt(WRONG, 450))).toEqual(['wrong']);
+    expect(round.lives).toBe(1);
+  });
+
+  it('charges only one life for three quick wrong keys on a sequence', () => {
+    const { round } = startedSequence(['KeyQ', 'KeyE', 'KeyR'], { wrongLockMs: 350 });
+    expect(types(round.attempt(WRONG, 100))).toEqual(['wrong', 'hint']);
+    expect(round.attempt(WRONG, 200)).toEqual([]);
+    expect(round.attempt(WRONG, 300)).toEqual([]);
+    expect(round.lives).toBe(2);
+    expect(round.summary().wrong).toBe(1);
+  });
+
+  it('ignores a correct press during wrong lock and accepts it at the boundary as hinted', () => {
+    const { round } = started({ wrongLockMs: 350 });
+    const correct = round.current!.entry.keys as Chord;
+    round.attempt(WRONG, 100);
+
+    expect(round.attempt(correct, 200)).toEqual([]);
+    expect(round.lives).toBe(2);
+    const events = round.attempt(correct, 450);
+    expect(types(events)).toEqual(['hit', 'prompt']);
+    expect((events[0] as Extract<RoundEvent, { type: 'hit' }>).record.outcome).toBe('hinted');
+  });
+
+  it('keeps hints, skips, and the round timer running while input is locked', () => {
+    const { round } = started({
+      durationMs: 500, hintAfterMs: 100, skipAfterMs: 300, lockMs: 1000, skipGraceMs: 700,
+    });
+    round.attempt(round.current!.entry.keys as Chord, 100);
+
+    expect(types(round.tick(200))).toEqual(['hint']);
+    expect(types(round.tick(400))).toEqual(['skip', 'prompt']);
+    expect(types(round.tick(500))).toEqual(['over']);
+    expect(round.summary().reason).toBe('time');
+  });
+
+  it('preserves immediate input handling when both new locks are zero', () => {
+    const { round } = startedSequence(['KeyQ', 'KeyE'], {
+      lives: 0, hintAfterMs: 5000, skipAfterMs: 100, skipGraceMs: 0, wrongLockMs: 0,
+    });
+    expect(types(round.attempt(WRONG, 10))).toEqual(['wrong', 'hint']);
+    expect(types(round.attempt(WRONG, 20))).toEqual(['wrong']);
+    expect(types(round.tick(100))).toEqual(['skip', 'prompt']);
+    expect(types(round.attempt(WRONG, 101))).toEqual(['wrong', 'hint']);
+    expect(round.summary().wrong).toBe(3);
+  });
+
   it('ends when the lives run out', () => {
-    const { round } = started();
+    const { round } = started({ wrongLockMs: 0 });
     round.attempt(WRONG, 300);
     round.attempt(WRONG, 600);
     const events = round.attempt(WRONG, 900);
@@ -188,7 +291,7 @@ describe('Round', () => {
   });
 
   it('never ends on wrong presses when lives are off', () => {
-    const { round } = started({ lives: 0 });
+    const { round } = started({ lives: 0, wrongLockMs: 0 });
     for (let i = 1; i <= 10; i++) round.attempt(WRONG, i * 100);
     expect(round.state).toBe('playing');
     expect(round.summary().wrong).toBe(10);
@@ -364,7 +467,7 @@ describe('Round once mode', () => {
   it('does not ask a skipped entry again', () => {
     const entries = deck.slice(0, 3);
     const round = new Round(entries, {
-      once: true, hintAfterMs: 5000, skipAfterMs: 100, lockMs: 0, durationMs: 600_000,
+      once: true, hintAfterMs: 5000, skipAfterMs: 100, lockMs: 0, skipGraceMs: 0, durationMs: 600_000,
     });
     round.start(0);
     const skippedId = round.current!.entry.id;
@@ -378,6 +481,23 @@ describe('Round once mode', () => {
     expect(round.current!.entry.id).not.toBe(skippedId);
   });
 
+  it('does not charge a late skipped-entry press against the next once-mode entry', () => {
+    const entries = [deck[0]!, sequenceEntry(['KeyQ', 'KeyE']), deck[2]!];
+    const round = new Round(entries, {
+      once: true, lockMs: 0, hintAfterMs: 5000, skipAfterMs: 100, skipGraceMs: 700,
+      durationMs: 600_000,
+    });
+    round.start(0);
+    round.attempt(round.current!.entry.keys as Chord, 50);
+    expect(round.current!.entry).toBe(entries[1]);
+
+    expect(types(round.tick(150))).toEqual(['skip', 'prompt']);
+    expect(round.current!.entry).toBe(entries[2]);
+    expect(round.attempt(chord('KeyQ'), 200)).toEqual([]);
+    expect(round.lives).toBe(3);
+    expect(round.current!.entry).toBe(entries[2]);
+  });
+
   it('keeps time as the reason when the timer runs out', () => {
     const round = new Round(deck.slice(0, 3), { once: true, durationMs: 100 });
     round.start(0);
@@ -387,7 +507,7 @@ describe('Round once mode', () => {
   });
 
   it('keeps lives as the reason when the last life is lost', () => {
-    const round = new Round(deck.slice(0, 3), { once: true, lives: 1 });
+    const round = new Round(deck.slice(0, 3), { once: true, lives: 1, wrongLockMs: 350 });
     round.start(0);
 
     const events = round.attempt(WRONG, 100);

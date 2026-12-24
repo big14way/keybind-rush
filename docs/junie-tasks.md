@@ -433,3 +433,38 @@ Prompt:
 > Tests in tests/tally.test.ts for every rule above, including: addRound does not change its input (freeze the input with Object.freeze at every level and check nothing throws and the input still equals a copy taken before); two rounds on the same day and deck add up; a second deck and a second day stay separate; every kind of broken stored data in loadTallies (not JSON, an array, null, a number where an object should be, negative, NaN and fractional counts, asked 0); save then load gives the same tallies; setItem that throws; dropDay; hardest with ties at each level, with minAsked and limit, and with a prompt that was never answered from memory; tallyCsv ordering, escaping and the empty case.
 >
 > Follow .junie/AGENTS.md. Create only src/tally.ts and tests/tally.test.ts and change no other file. Finish only when 'pnpm test' and 'pnpm typecheck' both pass. Do not commit.
+
+## 12. Late and mistaken presses no longer cost extra lives (24 December 2026)
+
+- Why: found by playing. In a round on the live Arena deck a combo timed out, the two keys for it arrived just after, landed on the next combo and took two of three lives.
+- Session: `session-261224-131337-6lor`, model `junie-lite/gpt-6-luna` (free Junie Lite plan), 71 model calls. Started from the command line; listed in WebStorm under Agent Sessions.
+- Files it changed: `src/engine/round.ts` (+8), `tests/round.test.ts` (+126, -6; six existing tests got `wrongLockMs: 0` or `skipGraceMs: 0` in their config, none was removed). Nothing else.
+- Checked afterwards: before committing, every difference in `round.ts` was stepped through in WebStorm in JetBrains Air's Code Review, and the test file was opened there; WebStorm marked nothing. The diff was also read against the prompt. "All Tests" run from WebStorm: 229 passed; `pnpm typecheck` passes. Committed unchanged.
+
+Prompt:
+
+> Two things in the round engine punish a player for something that is not a mistake. Fix both in src/engine/round.ts, with tests in tests/round.test.ts.
+>
+> What happens today (seen in a real round on the Arena deck): a two-key combo was on screen for 8 seconds and was skipped by the timer; the player's two key presses for it arrived a moment later, landed on the NEXT combo, and each counted as a wrong press, so one late answer cost two of three lives. And in any combo, a player who has the wrong combo in their fingers loses one life per key of it.
+>
+> Read src/engine/round.ts and tests/round.test.ts first.
+>
+> Change:
+> 1. RoundConfig gets two fields, after lockMs:
+>    /** After a prompt is skipped, input is ignored for this long: a press aimed at the old prompt must not cost a life. */
+>    skipGraceMs: number;
+>    /** After a wrong press, input is ignored for this long, so the rest of a mistaken combo does not cost more lives. */
+>    wrongLockMs: number;
+>    DEFAULT_ROUND: skipGraceMs: 700, wrongLockMs: 350.
+> 2. When tick() skips a prompt at time `now`, input is ignored until now + skipGraceMs. It uses the same mechanism as the lock after a hit (the existing lockedUntil): an attempt made while locked changes nothing and returns only what tick() produced for that time.
+> 3. When attempt() counts a wrong press at time `now` and the round goes on (the last life was not lost), input is ignored until now + wrongLockMs. The 'wrong' event and the 'hint' event that may follow it are emitted exactly as today.
+> 4. An attempt exactly at the moment the lock ends (now === lockedUntil) is accepted, as it is today for the lock after a hit.
+> 5. The timer keeps running while input is ignored: the hint still appears, a prompt can still be skipped, the round can still end on time.
+> 6. With skipGraceMs: 0 and wrongLockMs: 0 the round behaves exactly as it did before this change.
+> 7. Everything else stays as it is, including once mode, scoring, 'step' events and the summary.
+>
+> Existing tests: some press a wrong key several times in a row at close timestamps and will now see the later presses ignored. Keep what each of those tests checks, and make it pass either by passing wrongLockMs: 0 (and skipGraceMs: 0 where needed) in that test's config or by moving its timestamps; do not delete a test or loosen an expectation.
+>
+> Tests to add: a press 100 ms after a skip is ignored (no 'wrong' event, lives unchanged, same prompt still current) and the same press after skipGraceMs counts; the Arena case above as one test (a two-key sequence entry is skipped, both late keys arrive within the grace time, no life is lost); a second wrong press inside wrongLockMs is ignored and one after it counts; three quick wrong keys on a sequence entry cost one life, not three; a correct press inside wrongLockMs is ignored too and the same press after it is a hit with outcome 'hinted'; the boundary in rule 4 for both new locks; rule 5 (hint and skip happen while locked); rule 6 for both; losing the last life still ends the round with reason 'lives'; once mode: a late press after the skip of a middle entry does not count against the next entry.
+>
+> Follow .junie/AGENTS.md. Do not change any file other than src/engine/round.ts and tests/round.test.ts. If 'pnpm test' fails in another test file because of the new locks, do not edit that file: say which test fails and stop. Finish only when 'pnpm typecheck' passes and 'pnpm test' passes or fails only as just described. Do not commit.

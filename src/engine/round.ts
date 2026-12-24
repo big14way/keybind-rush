@@ -12,6 +12,10 @@ export interface RoundConfig {
   skipAfterMs: number;
   /** After a hit, input is ignored for this long while the next prompt comes in. */
   lockMs: number;
+  /** After a prompt is skipped, input is ignored for this long: a press aimed at the old prompt must not cost a life. */
+  skipGraceMs: number;
+  /** After a wrong press, input is ignored for this long, so the rest of a mistaken combo does not cost more lives. */
+  wrongLockMs: number;
   /** Ask each entry once, in the order given, and end the round when the last one is answered or skipped. */
   once: boolean;
   seed: number;
@@ -23,6 +27,8 @@ export const DEFAULT_ROUND: RoundConfig = {
   hintAfterMs: 2_000,
   skipAfterMs: 8_000,
   lockMs: 220,
+  skipGraceMs: 700,
+  wrongLockMs: 350,
   once: false,
   seed: 1,
 };
@@ -175,6 +181,7 @@ export class Round {
       };
       this.records.push(record);
       this.streak = 0;
+      this.lockedUntil = now + this.config.skipGraceMs;
       events.push({ type: 'skip', record }, ...this.advanceOrFinish(now));
     }
     return events;
@@ -242,6 +249,7 @@ export class Round {
       this.hintShown = true;
       events.push({ type: 'hint', entry });
     }
+    this.lockedUntil = now + this.config.wrongLockMs;
     return events;
   }
 
