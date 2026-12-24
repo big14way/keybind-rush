@@ -109,15 +109,17 @@ function judgeWindows(keystroke: Keystroke, delivery: NormalizedDeliveryTable[])
     const result = table.results.get(keystroke);
     return result === undefined ? [] : [{ table, result }];
   });
+  // The browser keeps a reserved shortcut only while it has a use for it: "reopen closed tab" reached
+  // the page in the measurement because the newly opened test browser had no closed tab. A booth
+  // browser may have one, so a reserved shortcut stays out of an ordinary tab whatever was measured.
+  if (reserved) return { reach: 'app' };
   if (listed.length > 0 && listed.every(({ result }) => result === 'delivered')) return { reach: 'tab' };
 
   const taken = listed.filter(({ result }) => result === 'taken');
-  if (taken.length > 0 && reserved) return { reach: 'app' };
   if (taken.length > 0) {
     const names = taken.map(({ table }) => table.browser?.split(',')[0]?.trim() || 'the browser').join(' and ');
     return { reason: `measured: ${names} on Windows acted on it and the page got nothing` };
   }
-  if (listed.length === 0 && reserved) return { reach: 'app' };
   return { reason: 'not measured yet on Windows' };
 }
 

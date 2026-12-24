@@ -506,3 +506,43 @@ Prompt:
 > Tests in tests/practice.test.ts for every rule and example above. Build the test entries with a small helper (a DeckEntry needs id, name, blurb, group, tier, effect, keys, also, reach; see src/engine/types.ts and how other tests in tests/ make one). Also test the round trip with the real IDE deck: for the first three entries of DECKS.ide.entries.mac (from src/decks/index.ts), new URLSearchParams(practiceQuery('ide', 'mac', ids)).get('practice') given to practiceEntries returns those three entries in order, and the same for a list that contains the id '$Undo' if the deck has it.
 >
 > Follow .junie/AGENTS.md. Create only src/practice.ts and tests/practice.test.ts and change no other file. Finish only when 'pnpm test' and 'pnpm typecheck' both pass (if either fails only because of a file you did not touch, say which and stop). Do not commit.
+
+## 14. The deck builder reads the measured Windows tables (24 December 2026)
+
+- Why: Windows was measured the same day (67 of 71 shortcuts reached a plain tab in Chrome and in Edge), and the builder still treated every Windows shortcut as arriving.
+- Session: `session-261224-140513-1nkk`, model `junie-lite/gpt-6-luna` (free Junie Lite plan), 61 model calls. Started from the command line; listed in WebStorm under Agent Sessions.
+- Files it changed: `tools/build-deck.ts` (+47, -4) and the new `tests/build-deck.test.ts` (189 lines). Nothing else.
+- Checked afterwards: before committing, the test file was opened and differences in `build-deck.ts` were stepped through in WebStorm in JetBrains Air's Code Review (four of its six were on screen; the whole diff was also read in the terminal against the prompt); WebStorm marked nothing. "All Tests" run from WebStorm on Junie's files alone: 260 passed. Committed unchanged.
+- Changed afterwards by Claude Code, in the next commit: rule 4b of the prompt was wrong. It let a measured "delivered" override the browser's reserved list, and the measurement had Ctrl+Shift+T (reopen closed tab) as delivered only because the newly opened test browser had no closed tab. A reserved shortcut now stays out of an ordinary tab whatever was measured; one expectation in Junie's test changed with it.
+
+Prompt:
+
+> The deck builder treats every Windows shortcut that is not on the browser's reserved list as reaching the page, without any measurement. Windows is now measured (one table per browser, same shape as the macOS table). Teach tools/build-deck.ts to use those tables, with tests in a new file tests/build-deck.test.ts.
+>
+> Read tools/build-deck.ts, tools/keymap.ts, tools/gen-deck.ts and data/delivery/macos-chromium.json first.
+>
+> A Windows table looks like this (other fields may be present and are ignored):
+>   { "platform": "win", "browser": "Google Chrome, plain tab, not fullscreen", "results": { "ctrl shift A": "delivered", "ctrl shift N": "taken" } }
+> "delivered": the page received the keydown. "taken": the browser or Windows acted on it and the page did not get it.
+>
+> Change in tools/build-deck.ts:
+> 1. DeliveryTable: `results` values may also be 'taken'; add an optional field `browser?: string`.
+> 2. buildIdeDeck's input gets an optional field `winDelivery?: DeliveryTable[]` (after macDelivery). Keys of each table's `results` are normalised with normaliseKeystroke, as is done for macDelivery.
+> 3. If winDelivery is missing or an empty array, the built deck is exactly what it is today (rule 6 below does not apply). tests/deck.test.ts must keep passing without any change to it or to the generated deck.
+> 4. If winDelivery has at least one table, a Windows keystroke is judged in this order:
+>    a. systemBlock says it is unusable: unchanged, that reason.
+>    b. Every table that lists the keystroke says 'delivered', and at least one table lists it: reach 'tab'. This holds even if the keystroke is in BROWSER_RESERVED.win: the measurement wins.
+>    c. At least one table says 'taken' for it, and it is in BROWSER_RESERVED.win: reach 'app', as today.
+>    d. At least one table says 'taken' for it, and it is not in BROWSER_RESERVED.win: not usable, with the reason
+>       `measured: ${names} on Windows acted on it and the page got nothing`
+>       where names is the first word-group of the `browser` field of each table that says 'taken', in the order of the tables, joined with ' and '. The first word-group is the text before the first comma, trimmed ("Google Chrome, plain tab, not fullscreen" gives "Google Chrome"); a table with no `browser` field is called "the browser".
+>    e. No table lists it, and it is in BROWSER_RESERVED.win: reach 'app', as today.
+>    f. No table lists it otherwise: not usable, with the reason 'not measured yet on Windows'.
+> 5. The macOS side does not change at all: winDelivery tables never affect a macOS keystroke, and macDelivery never affects a Windows one.
+> 6. Everything else in buildIdeDeck stays as it is: the answer shown is the keymap's first shortcut and must be usable itself, alternatives count only if reachable wherever the main binding is, double taps always reach a tab, the excluded list and its reason format.
+>
+> Keep judge() small: put the Windows decision in its own function.
+>
+> Tests (tests/build-deck.test.ts) build tiny keymaps in the test itself with parseKeymap from short XML strings (look at tests/keymap.test.ts for how keymap XML is written there) and call buildIdeDeck directly with a small curated list and a names map. Cover: rule 3 for both a missing and an empty winDelivery (same entries as today for a plain shortcut and for one in BROWSER_RESERVED.win); each of 4a to 4f; 4b with two tables that both say delivered; 4d with one table and with two tables (both names in the reason, in table order), and with a table that has no browser field; a keystroke delivered in one table and taken in the other is not 'tab'; keys written as "control shift a" in a table are matched; rule 5 in both directions; an action whose first Windows shortcut is taken but whose second is delivered is excluded for Windows (the first must be usable) and still present for macOS; an alternative shortcut that is taken is dropped from `also` while the entry stays.
+>
+> Follow .junie/AGENTS.md. Do not change any file other than tools/build-deck.ts and the new tests/build-deck.test.ts. Do not run `pnpm deck` and do not edit src/decks/ide.generated.ts or tools/gen-deck.ts. Finish only when 'pnpm typecheck' and 'pnpm test' pass. Do not commit.

@@ -85,7 +85,8 @@ describe('buildIdeDeck Windows delivery measurements', () => {
     });
 
     expect(entry(result, 'measured')?.reach).toBe('tab');
-    expect(entry(result, 'reserved')?.reach).toBe('tab');
+    // Reserved by the browser: measured as delivered only because the browser had no use for it then.
+    expect(entry(result, 'reserved')?.reach).toBe('app');
   });
 
   it('keeps a measured-taken reserved shortcut app-reachable', () => {

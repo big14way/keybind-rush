@@ -16,6 +16,9 @@ export const DECK_SOURCE = {
   files: 'platform/platform-resources/src/keymaps/$default.xml, Mac OS X 10.5+.xml',
 };
 
+/** One table per browser measured on Windows (tools/delivery/measure.py). */
+const WINDOWS_TABLES = ['data/delivery/windows-chrome.json', 'data/delivery/windows-edge.json'];
+
 export function generate(): string {
   const curated = (JSON.parse(read('deck/ide.actions.json')) as { actions: CuratedAction[] }).actions;
   const deck = buildIdeDeck({
@@ -24,6 +27,7 @@ export function generate(): string {
     mac: parseKeymap(read('vendor/jetbrains-keymaps/Mac OS X 10.5+.xml')),
     names: parseActionNames(read('vendor/jetbrains-keymaps/ActionsBundle.properties')),
     macDelivery: JSON.parse(read('data/delivery/macos-chromium.json')) as DeliveryTable,
+    winDelivery: WINDOWS_TABLES.map((path) => JSON.parse(read(path)) as DeliveryTable),
   });
   return renderDeckModule(deck, DECK_SOURCE);
 }

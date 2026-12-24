@@ -39,8 +39,8 @@ Four pages:
 them: after that the game, the board and the staff page load and run with the cable out, and scores
 stay on the machine. On a phone the game can be added to the home screen and opens like an app.
 
-Not done yet: an unattended run over real hours, and measuring which shortcuts reach the game on
-Windows.
+Not done yet: an unattended run over real hours, a Windows machine with a real keyboard (Windows was
+measured with key events sent by software), and any measurement on Linux.
 
 ## What exists today
 
@@ -66,6 +66,7 @@ Windows.
 | Works offline after one visit; installable | `src/offline-worker.js`, `vite.config.ts`, `public/` | Checked on 24 December 2026 in Chromium: opened one page from a local server, stopped the server, then loaded and used all four pages |
 | Fullscreen asks for Keyboard Lock, so a stray "close tab" reaches the game instead of closing it | `src/main.ts`, `src/platform.ts` | Written and unit-tested against a stand-in; **not tried in a browser that has Keyboard Lock** (Chrome, Edge). The test machine's browser has none, and there the game asks before closing during a round |
 | Key-delivery table for macOS | `data/delivery/macos-chromium.json` | 77 combinations measured |
+| Key-delivery tables for Windows, Chrome and Edge | `data/delivery/windows-chrome.json`, `data/delivery/windows-edge.json`, `tools/delivery/measure.py`, `.github/workflows/key-delivery.yml` | All 71 of the deck's Windows shortcuts measured in each browser on 24 December 2026 |
 
 ## Where the shortcuts come from
 
@@ -89,7 +90,27 @@ plain Chromium tab. 71 reached the page. The six that did not:
 The macOS deck uses only shortcuts that were measured as delivered. Shortcuts Chromium reserves in
 an ordinary tab (close tab, new tab, new window and the like) are marked so the game offers them only
 in an app window or fullscreen, where Chromium's source says they are handed to the page.
-The Windows/Linux deck follows the same Chromium rule but has **not** been measured on a real machine yet.
+The same day, all 71 single-press shortcuts that the deck's actions have in the Windows keymap were
+sent to a plain tab on Windows Server 2025 (a GitHub-hosted machine), once in Chrome 159 and once in
+Edge 159. The key events were sent by Windows' own input call (`SendInput`), not typed on a keyboard.
+67 reached the page in each browser. The four that did not are the same in both:
+
+| Shortcut | What was seen | The browser's own use of it |
+|---|---|---|
+| Ctrl+N, Ctrl+Shift+N | the page got nothing and lost the keyboard or went away | new window, new private window |
+| Ctrl+W, Ctrl+Shift+W | the page got nothing and lost the keyboard or went away | close tab, close window |
+
+The Windows deck now asks in an ordinary tab only for shortcuts measured as delivered in both
+browsers. Shortcuts Chromium reserves stay marked for an app window or fullscreen even where one was
+measured as delivered: Ctrl+Shift+T (reopen closed tab) reached the page only because the newly
+opened test browser had no closed tab. Three Windows shortcuts are left out for reasons a
+measurement cannot settle (Alt+Insert: many keyboards have no Insert key; Ctrl+Alt+Left and
+Ctrl+Alt+Right: some graphics drivers rotate the display). The deck did not change: every prompt it
+already had was measured as delivered. Linux shares the keymap and has not been measured.
+
+To repeat the Windows measurement, start the "Key delivery on Windows" workflow on GitHub; it prints
+both tables. What it does not cover: a physical keyboard, a laptop's Fn layer, and programs on a
+booth machine that take shortcuts for themselves, which is what the staff page's keyboard check is for.
 
 ## Run it
 
@@ -98,7 +119,7 @@ Needs Node 22.18 or newer and pnpm.
 ```sh
 pnpm install
 pnpm dev         # play at the address it prints
-pnpm test        # 245 tests
+pnpm test        # 260 tests
 pnpm deck        # regenerate the deck from the keymap files
 pnpm typecheck
 ```
@@ -115,12 +136,13 @@ shortcuts, `?nav=1` if the keyboard has Delete/Home/End keys, `?mute=1`, `?drill
 - **JetBrains Air** (inside WebStorm): Junie's sessions show up in its Agent Sessions panel. Since
   task 7, a task's changes are left uncommitted and gone through in Air's Code Review in WebStorm
   before they are committed.
-- **Junie** (JetBrains' coding agent, command line, free Lite plan): given thirteen tasks so far: the
+- **Junie** (JetBrains' coding agent, command line, free Lite plan): given fourteen tasks so far: the
   score export, the take-home card link, key sequences in the round engine, picking the four tap
   options for a phone, what the small editor shows for each action, the tests for the platform
   module, the title a round earns, the round engine's once mode for the drill, saving a drill's
   result with the score, the day's drill summary, the per-prompt counts, the pauses after a
-  timed-out prompt and a wrong key, and the practise link from the card. Each prompt, what Junie changed and what was checked afterwards is
+  timed-out prompt and a wrong key, the practise link from the card, and the deck builder's use
+  of the Windows tables. Each prompt, what Junie changed and what was checked afterwards is
   in `docs/junie-tasks.md`, and each has its own commit. Junie reads its rules from `.junie/AGENTS.md`.
 - The rest of the code so far was written with Claude Code.
 
