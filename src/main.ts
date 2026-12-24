@@ -140,6 +140,8 @@ let drill: Drill | null = null;
 let resultSide: HTMLElement | null = null;
 let countdownTimer = 0;
 let wrongOnPrompt = false;
+/** When the round on screen began: its first prompt is the one shown with its answer. */
+let roundStartedAt = 0;
 /** Staff saved something: read it at the next start screen, never in the middle of a run. */
 let reloadWhenIdle = false;
 /** The demo's player: when it presses next, and how far into a combo it is. */
@@ -519,10 +521,13 @@ function showPlay(demo = false, drilled: Drill | null = null): void {
         durationMs: demo ? DEMO_MS : settings.seconds * 1000,
         lives: demo ? 0 : settings.lives,
         seed: (demo ? null : settings.seed) ?? (Math.random() * 2 ** 31) | 0,
+        // A visitor's first prompt comes with its answer lit: that is the whole tutorial.
+        teachFirst: !demo && !soak,
       });
   if (demo || soak) bot = { dueAt: 0 };
   renderLives();
-  handle(round.start(clock()));
+  roundStartedAt = clock();
+  handle(round.start(roundStartedAt));
 }
 
 function showResult(summary: RoundSummary): void {
@@ -541,7 +546,10 @@ function showResult(summary: RoundSummary): void {
   const board = dayBoard(saveScore(row, scoreStorage), row.at, loadLocks(), DECK_ID);
   const todays = board.rows;
   // How each prompt went, added to the day's counts: the board and the staff page show the least known.
-  const outcomes = summary.records.map((record) => ({ id: record.entry.id, outcome: record.outcome }));
+  // The prompt shown with its answer says nothing about what the visitor knew, so it is left out.
+  const outcomes = summary.records
+    .filter((record) => !record.taught)
+    .map((record) => ({ id: record.entry.id, outcome: record.outcome }));
   saveTallies(addRound(loadTallies(scoreStorage), dayOf(row.at), DECK_ID, outcomes), scoreStorage);
   link.send({ type: 'score', row });
   const place = todays.findIndex((r) => r.id === row.id) + 1;
@@ -861,12 +869,18 @@ function handle(events: RoundEvent[]): void {
         // The demo's player is quick most of the time and now and then waits for the hint.
         if (bot) bot.dueAt = clock() + (Math.random() < 0.25 ? 2_700 : 800 + Math.random() * 700);
         break;
-      case 'hint':
-        answerLine(wrongOnPrompt ? 'bad' : 'note', wrongOnPrompt ? `Not that one. ${VERB}` : VERB, capElements(event.entry.keys, 'is-hint'));
+      case 'hint': {
+        const taught = !!round?.config.teachFirst && !round.config.once && round.summary().records.length === 0 && round.current?.shownAt === roundStartedAt;
+        answerLine(
+          wrongOnPrompt ? 'bad' : 'note',
+          wrongOnPrompt ? `Not that one. ${VERB}` : taught ? `Start here. ${VERB}` : VERB,
+          capElements(event.entry.keys, 'is-hint'),
+        );
         panel?.hint(event.entry, round?.current?.step ?? 0);
         keyboard.hint(capsFor(event.entry.keys).map((cap) => cap.code));
         sound.hint();
         break;
+      }
       case 'step':
         if (event.entry.keys.kind !== 'seq') break;
         hud.name.replaceChildren(comboChips(event.entry.keys.codes, event.done));
@@ -881,6 +895,19 @@ function handle(events: RoundEvent[]): void {
         if (!drill) hud.score.textContent = String(event.score);
         hud.streak.textContent = String(event.streak);
         wrongOnPrompt = false;
+        if (event.record.taught && round) {
+          // The shown prompt is done: say once how the rest of the round works.
+          answerLine(
+            'note',
+            `+${event.record.points}`,
+            'Now from memory.',
+            `Stuck? The answer lights up after ${Math.round(round.config.hintAfterMs / 1000)} seconds.`,
+          );
+          pulse('is-hit');
+          editor?.play(event.record.entry.effect, event.record.entry.name);
+          sound.hit(event.streak);
+          break;
+        }
         answerLine(
           'good',
           drill ? (event.record.outcome === 'hit' ? 'From memory:' : 'Got it:') : `+${event.record.points}`,

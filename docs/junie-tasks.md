@@ -546,3 +546,40 @@ Prompt:
 > Tests (tests/build-deck.test.ts) build tiny keymaps in the test itself with parseKeymap from short XML strings (look at tests/keymap.test.ts for how keymap XML is written there) and call buildIdeDeck directly with a small curated list and a names map. Cover: rule 3 for both a missing and an empty winDelivery (same entries as today for a plain shortcut and for one in BROWSER_RESERVED.win); each of 4a to 4f; 4b with two tables that both say delivered; 4d with one table and with two tables (both names in the reason, in table order), and with a table that has no browser field; a keystroke delivered in one table and taken in the other is not 'tab'; keys written as "control shift a" in a table are matched; rule 5 in both directions; an action whose first Windows shortcut is taken but whose second is delivered is excluded for Windows (the first must be usable) and still present for macOS; an alternative shortcut that is taken is dropped from `also` while the entry stays.
 >
 > Follow .junie/AGENTS.md. Do not change any file other than tools/build-deck.ts and the new tests/build-deck.test.ts. Do not run `pnpm deck` and do not edit src/decks/ide.generated.ts or tools/gen-deck.ts. Finish only when 'pnpm typecheck' and 'pnpm test' pass. Do not commit.
+
+## 15. A first prompt that is shown with its answer (24 December 2026)
+
+- Why: two outside reads of the README the same day said shortcuts with several keys sit awkwardly against the brief's "simple controls anyone can understand instantly". The answer used to light up only after two seconds, on every prompt.
+- Session: `session-261224-172418-oc68`, model `junie-lite/gpt-6-luna` (free Junie Lite plan), 58 model calls. Started from the command line; listed in WebStorm under Agent Sessions as "Teach the First Prompt Without Penalties".
+- Files it changed: `src/engine/round.ts` (+22, -7) and `tests/round.test.ts` (+143, -1). Nothing else.
+- Checked afterwards: before committing, the change was opened in JetBrains Air's Code Review in WebStorm and the differences in `round.ts` were stepped through (the new option, its default, `start()`, and the wrong-press branch were on screen; the whole diff was also read from git). "All Tests" was then run from WebStorm: 274 passed. Committed unchanged.
+- Used afterwards by Claude Code, in the next commit: the game turns the option on for a visitor's round (not for the demo, the drill, practice or the soak test), writes "Start here. Press" beside the lit keys, says once after that answer how the rest of the round works, and leaves the shown prompt out of the day's per-prompt counts.
+
+Prompt:
+
+> A first-time visitor at a booth should understand the game from the first prompt, with no tutorial. Today the answer lights up only after two seconds. Add an option to the round engine that shows the answer of the very first prompt of a round straight away, as a taught prompt, without punishing the player for it.
+>
+> Read src/engine/round.ts and tests/round.test.ts first.
+>
+> Change in src/engine/round.ts:
+> 1. RoundConfig gets `teachFirst: boolean`, with a one-line comment. DEFAULT_ROUND.teachFirst is false, so every existing test keeps passing unchanged.
+> 2. PromptRecord gets an optional field `taught?: true`. It is set only on the record of a taught prompt that was answered correctly. No other record has the key at all (do not write `taught: false` or `taught: undefined`).
+> 3. When teachFirst is true and `once` is false, the first prompt of the round (and only that one) is taught:
+>    a. start(now) returns two events, in this order: the 'prompt' event and a 'hint' event for the same entry. `current.hintShown` is true from the start. tick() never emits a second 'hint' for it.
+>    b. A correct answer gives a record with outcome 'hinted', `taught: true`, and the same points a hinted answer gets today (HINTED_POINTS times the tier factor, rounded). The streak stays 0. The 'hit' event is emitted as usual.
+>    c. A wrong press on the taught prompt costs no life and is not added to the round's total of wrong presses (RoundSummary.wrong). It still emits a 'wrong' event (with livesLeft unchanged), still counts in that record's own `wrong` field, and still starts the wrongLockMs pause. It can never end the round.
+>    d. If nobody answers it, it is skipped after skipAfterMs exactly as today: outcome 'skipped', no `taught` key, and the skip grace applies.
+>    e. For a sequence ('seq') entry the steps work as they do today; only the points, the record and the wrong-press rule above differ.
+> 4. When teachFirst is true and `once` is true, nothing changes: no prompt is taught.
+> 5. RoundSummary keeps its shape. In summary():
+>    a. `hinted` does not count taught records.
+>    b. `slowest` never contains a taught record. If the same entry comes up again later in the round and gets a normal record, that later record may be in `slowest` as today.
+>    c. `records` still contains every record, the taught one included, in order.
+>    d. `hits`, `skipped`, `bestStreak`, `medianMs` and `score` are computed as today (the taught answer's points are part of the score).
+> 6. From the second prompt on, the round behaves exactly as it does today.
+>
+> Keep the engine free of timers, clocks and DOM, as .junie/AGENTS.md says.
+>
+> Tests, added to tests/round.test.ts in a new describe block ("a taught first prompt"), using the helpers already in that file where they fit. Cover at least: start() returning prompt then hint; no second hint from tick(); the record, points and streak of a correct answer on the taught prompt for a chord entry and for a sequence entry; the second prompt giving normal speed points and a streak of 1; a wrong press on the taught prompt (no life lost, summary().wrong is 0, the record's wrong is 1, the round goes on, a press inside wrongLockMs is ignored); three wrong presses on the taught prompt not ending a round with lives: 3; a taught prompt left to time out; summary().hinted and summary().slowest leaving the taught record out while summary().records keeps it; `once: true` with teachFirst: true teaching nothing; and teachFirst: false behaving as before.
+>
+> Follow .junie/AGENTS.md. Do not change any file other than src/engine/round.ts and tests/round.test.ts. Finish only when `pnpm test` and `pnpm typecheck` both pass.

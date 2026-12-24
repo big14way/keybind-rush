@@ -10,12 +10,15 @@ Leave the start screen alone for nine seconds and a demo plays. Nothing to insta
 
 ![A shortened round of Keybind Rush: prompts, the keys lighting up as a hint, a wrong key, and the result](docs/screens/round.gif)
 
-A shortened round (20 seconds instead of 60), recorded from the game: the first answer waits for
-the hint, one key is wrong, and the result names the three prompts to learn.
+A shortened round (20 seconds instead of 60), recorded from the game: the first prompt is shown
+with its answer, one later answer waits for the hint, one key is wrong, and the result names the
+three prompts to learn.
 
-**No tutorial.** An action's name appears ("Duplicate Line or Selection"). Press its shortcut. If you do not know
-it, the keys light up on the on-screen keyboard after two seconds, and pressing them still scores. So
-a visitor who knows no shortcuts finishes a round, and the round starts with the best-known ones.
+**No tutorial.** An action's name appears ("Find in Files") and you press its shortcut. The first
+prompt of a round comes with its keys already lit on the on-screen keyboard, and a wrong key on it
+costs nothing: one press and a visitor knows how the game works. From the second prompt on the
+answer is from memory, and if you do not know it the keys light up after two seconds and pressing
+them still scores. So a visitor who knows no shortcuts finishes a round.
 
 **Why a card.** JetBrains publishes its default keymap as a reference card, and its IDEs open it
 from the Help menu. Keybind Rush is that card played as a game: every answer is read from the same keymap,
@@ -43,13 +46,13 @@ were slowest on, with a button to practise them.
 - **JetBrains Air** (inside WebStorm): Junie's sessions show up in its Agent Sessions panel. Since
   task 7, a task's changes are left uncommitted and gone through in Air's Code Review in WebStorm
   before they are committed.
-- **Junie** (JetBrains' coding agent, command line, free Lite plan): given fourteen tasks so far: the
+- **Junie** (JetBrains' coding agent, command line, free Lite plan): given fifteen tasks so far: the
   score export, the take-home card link, key sequences in the round engine, picking the four tap
   options for a phone, what the small editor shows for each action, the tests for the platform
   module, the title a round earns, the round engine's once mode for the drill, saving a drill's
   result with the score, the day's drill summary, the per-prompt counts, the pauses after a
-  timed-out prompt and a wrong key, the practise link from the card, and the deck builder's use
-  of the Windows tables. Each prompt, what Junie changed and what was checked afterwards is
+  timed-out prompt and a wrong key, the practise link from the card, the deck builder's use
+  of the Windows tables, and the first prompt that is shown with its answer. Each prompt, what Junie changed and what was checked afterwards is
   in `docs/junie-tasks.md`, and each has its own commit. Junie reads its rules from `.junie/AGENTS.md`.
 - The rest of the code so far was written with Claude Code.
 
@@ -64,9 +67,9 @@ event, and nobody outside the project has played it yet.
 
 ## What the game is
 
-| The hint, two seconds in | The result | The board on a second screen |
+| The first prompt, shown with its answer | The result | The board on a second screen |
 |---|---|---|
-| ![Play screen with the keys of Find in Files lit](docs/screens/play-hint.png) | ![Result screen with a score and three prompts to learn](docs/screens/result.png) | ![Today's board with one score](docs/screens/board.png) |
+| ![Play screen saying Start here, with the keys of Find in Files lit](docs/screens/play-first.png) | ![Result screen with a score and three prompts to learn](docs/screens/result.png) | ![Today's board with one score](docs/screens/board.png) |
 
 - **IDE deck**, for a developer event: an action's name appears and you press its real JetBrains
   shortcut.
@@ -107,7 +110,7 @@ by software).
 | IDE deck: 59 macOS and 64 Windows/Linux prompts | `src/decks/ide.generated.ts` | Generated, tested |
 | Deck generator | `tools/` | Reads JetBrains' own keymap files; nothing is typed by hand |
 | Arena deck: 8 abilities, 30 combos | `src/decks/arena.ts` | Tested; names are our own |
-| Round engine: prompts, hints, lives, streaks, scoring, key sequences. Presses are ignored for a moment after a prompt times out and after a wrong key, so a late answer or a mistaken combo costs one life at most | `src/engine/` | Tested |
+| Round engine: prompts, hints, lives, streaks, scoring, key sequences. A visitor's first prompt is shown with its answer, a wrong key on it costs no life, and it is left out of the three to learn and of the day's counts. Presses are ignored for a moment after a prompt times out and after a wrong key, so a late answer or a mistaken combo costs one life at most | `src/engine/` | Tested |
 | Play screen with an on-screen keyboard that lights the answer | `src/main.ts`, `src/ui/` | Works; checked by hand in Chromium |
 | A small editor beside each IDE prompt that shows what the last correct answer does (a line duplicated, a rename, a breakpoint, a search box) | `src/editor-effects.ts`, `src/ui/editor.ts` | 22 effects, each tested; checked by hand in Chromium. Left out on upright screens under 800 px tall |
 | A title for the round on the result screen, from answers given from memory only | `src/rank.ts`, `src/main.ts` | Tested; checked by hand in Chromium |
@@ -159,7 +162,7 @@ Needs Node 22.18 or newer and pnpm.
 ```sh
 pnpm install
 pnpm dev         # play at the address it prints
-pnpm test        # 264 tests
+pnpm test        # 274 tests
 pnpm deck        # regenerate the deck from the keymap files
 pnpm typecheck
 ```
