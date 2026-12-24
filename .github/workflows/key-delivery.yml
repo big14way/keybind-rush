@@ -1,0 +1,44 @@
+# Measures which of the deck's Windows shortcuts reach a web page, with real key events on a
+# Windows machine. Started by hand; the tables it prints are committed under data/delivery/.
+name: Key delivery on Windows
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  measure:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chrome, edge]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: List the deck's Windows shortcuts
+        run: node tools/delivery-list.ts win --out keystrokes.json
+      - name: Press each one in ${{ matrix.browser }}
+        run: python tools/delivery/measure.py --browser ${{ matrix.browser }} --list keystrokes.json --out windows-${{ matrix.browser }}.json
+      - name: Picture of the screen if the run failed
+        if: failure()
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $bitmap = New-Object System.Drawing.Bitmap $bounds.Width, $bounds.Height
+          [System.Drawing.Graphics]::FromImage($bitmap).CopyFromScreen($bounds.Location, [System.Drawing.Point]::Empty, $bounds.Size)
+          $bitmap.Save("$PWD\screen-${{ matrix.browser }}.png")
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: key-delivery-${{ matrix.browser }}
+          path: |
+            windows-${{ matrix.browser }}.json
+            screen-${{ matrix.browser }}.png
+          if-no-files-found: ignore
