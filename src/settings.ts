@@ -19,6 +19,10 @@ export interface BoothSettings {
   mute: boolean;
   /** After a round, offer a short drill of the player's slowest prompts. */
   drill: boolean;
+  /** Who set the score to beat; empty uses the house. */
+  targetName: string;
+  /** Score visitors are challenged to beat; 0 means no target. */
+  targetScore: number;
   /** Where the QR code on the result screen leads, for example a sign-up page. Empty for no code. */
   signupUrl: string;
   /** The words next to that QR code. */
@@ -43,13 +47,22 @@ export const DEFAULT_SETTINGS: BoothSettings = {
   fnHint: true,
   mute: false,
   drill: true,
+  targetName: '',
+  targetScore: 0,
   signupUrl: '',
   signupLabel: 'Scan to sign up',
   publicUrl: '',
   blocked: [],
 };
 
-export const LIMITS = { seconds: [10, 180], lives: [0, 9], eventName: 40, signupLabel: 40 } as const;
+export const LIMITS = {
+  seconds: [10, 180],
+  lives: [0, 9],
+  eventName: 40,
+  signupLabel: 40,
+  targetName: 12,
+  targetScore: [0, 99999],
+} as const;
 
 const KEY = 'keybind-rush.settings.v1';
 
@@ -88,6 +101,8 @@ export function cleanSettings(input: unknown): BoothSettings {
     fnHint: flag(raw.fnHint, d.fnHint),
     mute: flag(raw.mute, d.mute),
     drill: flag(raw.drill, d.drill),
+    targetName: text(raw.targetName, LIMITS.targetName, d.targetName),
+    targetScore: clamp(raw.targetScore, LIMITS.targetScore, d.targetScore),
     signupUrl: cleanUrl(raw.signupUrl),
     signupLabel: text(raw.signupLabel, LIMITS.signupLabel, d.signupLabel) || d.signupLabel,
     publicUrl: cleanUrl(raw.publicUrl),
@@ -122,7 +137,7 @@ export interface SessionSettings extends BoothSettings {
 /**
  * The address can override stored settings for one visit, without saving anything:
  *   ?deck=ide|arena  ?keymap=mac|win  ?seconds=60  ?lives=3  ?fkeys=0  ?nav=1  ?fn=0  ?mute=1  ?drill=0
- *   ?seed=123
+ *   ?target=3200  ?targetname=ZED  ?seed=123
  */
 export function withQuery(settings: BoothSettings, query: URLSearchParams): SessionSettings {
   const next: Record<string, unknown> = { ...settings };
@@ -135,6 +150,8 @@ export function withQuery(settings: BoothSettings, query: URLSearchParams): Sess
   if (query.has('fn')) next.fnHint = query.get('fn') !== '0';
   if (query.has('mute')) next.mute = query.get('mute') === '1';
   if (query.has('drill')) next.drill = query.get('drill') !== '0';
+  if (query.has('target')) next.targetScore = query.get('target');
+  if (query.has('targetname')) next.targetName = query.get('targetname');
   const seed = Number(query.get('seed'));
   return {
     ...cleanSettings(next),

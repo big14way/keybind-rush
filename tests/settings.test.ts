@@ -14,6 +14,8 @@ describe('booth settings', () => {
     expect(loadSettings(memoryStorage())).toEqual(DEFAULT_SETTINGS);
     expect(loadSettings(memoryStorage({ 'keybind-rush.settings.v1': '{oops' }))).toEqual(DEFAULT_SETTINGS);
     expect(cleanSettings('a string')).toEqual(DEFAULT_SETTINGS);
+    expect(DEFAULT_SETTINGS.targetName).toBe('');
+    expect(DEFAULT_SETTINGS.targetScore).toBe(0);
   });
 
   it('keeps numbers inside their limits', () => {
@@ -27,7 +29,17 @@ describe('booth settings', () => {
   it('trims and shortens text', () => {
     expect(cleanSettings({ eventName: '  Demo   Day  ' }).eventName).toBe('Demo Day');
     expect(cleanSettings({ eventName: 'x'.repeat(200) }).eventName).toHaveLength(40);
+    expect(cleanSettings({ targetName: '  ZED   ' }).targetName).toBe('ZED');
+    expect(cleanSettings({ targetName: 'x'.repeat(20) }).targetName).toHaveLength(12);
+    expect(cleanSettings({ targetName: 42 }).targetName).toBe('');
     expect(cleanSettings({ signupLabel: '   ' }).signupLabel).toBe(DEFAULT_SETTINGS.signupLabel);
+  });
+
+  it('cleans the target score and keeps its name when no score is set', () => {
+    expect(cleanSettings({ targetScore: -1 }).targetScore).toBe(0);
+    expect(cleanSettings({ targetScore: 100000 }).targetScore).toBe(99999);
+    expect(cleanSettings({ targetScore: 'not a number' }).targetScore).toBe(DEFAULT_SETTINGS.targetScore);
+    expect(cleanSettings({ targetName: 'ZED', targetScore: 0 })).toMatchObject({ targetName: 'ZED', targetScore: 0 });
   });
 
   it('accepts only web links for the QR code', () => {
@@ -44,9 +56,18 @@ describe('booth settings', () => {
 
   it('saves and loads the same settings', () => {
     const storage = memoryStorage();
-    const saved = saveSettings({ ...DEFAULT_SETTINGS, eventName: 'Booth 4', lives: 0, keymap: 'win', blocked: ['Find'] }, storage);
+    const saved = saveSettings({
+      ...DEFAULT_SETTINGS,
+      eventName: 'Booth 4',
+      lives: 0,
+      keymap: 'win',
+      targetName: 'ZED',
+      targetScore: 3200,
+      blocked: ['Find'],
+    }, storage);
     expect(loadSettings(storage)).toEqual(saved);
     expect(saved.keymap).toBe('win');
+    expect(saved).toMatchObject({ targetName: 'ZED', targetScore: 3200 });
   });
 
   it('finds an address for the take-home card that a phone can open', () => {
@@ -81,5 +102,15 @@ describe('booth settings', () => {
     expect(withQuery(stored, new URLSearchParams('')).seed).toBeNull();
     expect(withQuery(stored, new URLSearchParams('')).seconds).toBe(90);
     expect(withQuery(stored, new URLSearchParams('keymap=dvorak')).keymap).toBe('auto');
+  });
+
+  it('lets the address override the target for one visit', () => {
+    const stored = { ...DEFAULT_SETTINGS, targetName: 'ZED', targetScore: 1200 };
+    expect(withQuery(stored, new URLSearchParams('target=3200&targetname=GUEST'))).toMatchObject({
+      targetName: 'GUEST',
+      targetScore: 3200,
+    });
+    expect(withQuery(stored, new URLSearchParams('')).targetName).toBe('ZED');
+    expect(withQuery(stored, new URLSearchParams('')).targetScore).toBe(1200);
   });
 });
