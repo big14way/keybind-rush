@@ -8,7 +8,8 @@ import { rankFor } from './rank.ts';
 import { encodeCard } from './card-link.ts';
 import { pickChoices } from './choices.ts';
 import { cardPageUrl, loadSettings, withQuery } from './settings.ts';
-import { dayBoard, loadLocks, loadScores, saveScore, setDrill, type ScoreRow } from './store.ts';
+import { dayBoard, dayOf, loadLocks, loadScores, saveScore, setDrill, type ScoreRow } from './store.ts';
+import { addRound, loadTallies, saveTallies } from './tally.ts';
 import { clear, el } from './ui/dom.ts';
 import { createEditor, type MiniEditor } from './ui/editor.ts';
 import { createKeyboard, type OnScreenKeyboard } from './ui/keyboard.ts';
@@ -504,6 +505,9 @@ function showResult(summary: RoundSummary): void {
   };
   const board = dayBoard(saveScore(row, scoreStorage), row.at, loadLocks(), DECK_ID);
   const todays = board.rows;
+  // How each prompt went, added to the day's counts: the board and the staff page show the least known.
+  const outcomes = summary.records.map((record) => ({ id: record.entry.id, outcome: record.outcome }));
+  saveTallies(addRound(loadTallies(scoreStorage), dayOf(row.at), DECK_ID, outcomes), scoreStorage);
   link.send({ type: 'score', row });
   const place = todays.findIndex((r) => r.id === row.id) + 1;
   // After staff close the day's board a run is still saved, but it no longer takes a place.

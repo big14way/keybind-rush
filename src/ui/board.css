@@ -176,6 +176,19 @@
   line-height: 1.1;
 }
 
+.b-stat.is-name {
+  margin-left: auto;
+  text-align: right;
+  min-width: 0;
+}
+
+.b-stat.is-name .b-stat-value {
+  font-family: var(--sans);
+  font-size: calc(var(--u) * 2.6);
+  line-height: 1.3;
+  color: var(--hint);
+}
+
 .b-stat-label {
   font-size: calc(var(--u) * 1.5);
   color: var(--muted);

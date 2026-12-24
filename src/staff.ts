@@ -7,8 +7,10 @@ import type { DeckEntry, Platform } from './engine/types.ts';
 import { openLiveLink } from './live.ts';
 import { detectPlatform, keyboardLock, playable } from './platform.ts';
 import { type BoothSettings, cardPageUrl, LIMITS, loadSettings, saveSettings } from './settings.ts';
+import { entryName } from './decks/names.ts';
 import { drillLine, drillStats } from './drill-stats.ts';
 import { dayBoard, dayOf, loadLocks, loadScores, replaceScores, setLock, toCsv, today } from './store.ts';
+import { dropDay, hardest, loadTallies, saveTallies, tallyCsv } from './tally.ts';
 import { clear, el } from './ui/dom.ts';
 import { keycaps } from './ui/labels.ts';
 import { registerOffline } from './offline.ts';
@@ -192,6 +194,17 @@ function scoresSection(): HTMLElement {
     render();
   });
 
+  const tallies = loadTallies();
+  const hard = hardest(tallies[dayOf(now)]?.[settings.deck], 3, 5);
+  const downloadCounts = button('Download prompt counts (CSV)', 'plain', () => {
+    const url = URL.createObjectURL(new Blob([tallyCsv(loadTallies(), entryName)], { type: 'text/csv' }));
+    const anchor = el('a', { href: url, download: `keybind-rush-prompts-${dayOf(Date.now())}.csv` }) as HTMLAnchorElement;
+    anchor.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    note = 'Downloaded the prompt counts.';
+    render();
+  });
+
   const lock =
     board.closedAt === null
       ? button("Close today's board", 'plain', () => {
@@ -206,11 +219,13 @@ function scoresSection(): HTMLElement {
   const clearToday = twice("Delete today's scores", () => {
     const day = dayOf(Date.now());
     replaceScores(loadScores().filter((row) => dayOf(row.at) !== day));
-    changed("Today's scores are deleted.");
+    saveTallies(dropDay(loadTallies(), day));
+    changed("Today's scores and prompt counts are deleted.");
   });
   const clearAll = twice('Delete all scores', () => {
     replaceScores([]);
-    changed('All scores are deleted.');
+    saveTallies({});
+    changed('All scores and prompt counts are deleted.');
   });
 
   const leader = board.rows[0];
@@ -227,7 +242,15 @@ function scoresSection(): HTMLElement {
     ),
     // What the day's drills show, counted from this machine's own rounds.
     settings.drill ? el('p', { class: 's-facts' }, `Drill, today, every deck: ${drillLine(drillStats(today(all, now)))}`) : null,
-    el('div', { class: 's-actions' }, download, lock, clearToday, clearAll),
+    hard.length === 0
+      ? null
+      : el(
+          'p',
+          { class: 's-facts' },
+          'Least known today on this deck (met at least 3 times): ',
+          hard.map((row) => `${entryName(settings.deck, row.id)}, from memory ${row.fromMemory} of ${row.asked}`).join(' · '),
+        ),
+    el('div', { class: 's-actions' }, download, downloadCounts, lock, clearToday, clearAll),
     el('p', { class: 's-hint' }, `Scores stay in this browser on this machine. ${today(all, now).length === 0 ? '' : 'Download them before deleting.'}`),
   );
 }

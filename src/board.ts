@@ -2,9 +2,11 @@
 // Open it in another window of the same browser as the game and drag it to the second monitor.
 
 import { DECKS } from './decks/index.ts';
+import { entryName } from './decks/names.ts';
 import { type LiveState, openLiveLink } from './live.ts';
 import { loadSettings } from './settings.ts';
 import { dayBoard, dayOf, loadLocks, loadScores, ranked, type ScoreRow } from './store.ts';
+import { hardest, loadTallies } from './tally.ts';
 import { clear, el } from './ui/dom.ts';
 import { registerOffline } from './offline.ts';
 
@@ -14,6 +16,8 @@ const ROWS = Math.min(20, Math.max(3, Number(query.get('rows')) || 8));
 const REFRESH_MS = Math.min(60_000, Math.max(1_000, (Number(query.get('refresh')) || 5) * 1000));
 const LIVE_STALE_MS = 4_000;
 const FLASH_MS = 6_000;
+/** A prompt is named as the day's least known only once this many players have met it. */
+const HARDEST_MIN_ASKED = 5;
 
 const root = document.getElementById('board') as HTMLElement;
 const link = openLiveLink();
@@ -49,9 +53,10 @@ function render(): void {
   const best = ranked(ofDeck)[0];
   const eventName = settings.eventName;
   const liveNow = live && performance.now() - liveAt < LIVE_STALE_MS ? live : null;
+  const hard = hardest(loadTallies()[dayOf(now)]?.[settings.deck], HARDEST_MIN_ASKED, 1)[0];
 
   // Skip the DOM work when nothing visible changed.
-  const next = JSON.stringify([todays.slice(0, ROWS).map((r) => r.id), all.length, liveNow, lastRowId, dayOf(now), board.closedAt, eventName, settings.deck]);
+  const next = JSON.stringify([todays.slice(0, ROWS).map((r) => r.id), all.length, liveNow, lastRowId, dayOf(now), board.closedAt, eventName, settings.deck, hard]);
   if (next === signature) return;
   signature = next;
 
@@ -93,6 +98,14 @@ function render(): void {
       stat(number(board.played), 'played today'),
       stat(number(ofDeck.length), 'played in all'),
       stat(best ? number(best.score) : 'none', best ? `all-time best · ${best.name}` : 'all-time best'),
+      hard
+        ? el(
+            'div',
+            { class: 'b-stat is-name' },
+            el('span', { class: 'b-stat-value' }, entryName(settings.deck, hard.id)),
+            el('span', { class: 'b-stat-label' }, `least known today · from memory ${hard.fromMemory} of ${hard.asked} times`),
+          )
+        : null,
     ),
   );
 }
