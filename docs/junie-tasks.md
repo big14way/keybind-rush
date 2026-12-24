@@ -468,3 +468,41 @@ Prompt:
 > Tests to add: a press 100 ms after a skip is ignored (no 'wrong' event, lives unchanged, same prompt still current) and the same press after skipGraceMs counts; the Arena case above as one test (a two-key sequence entry is skipped, both late keys arrive within the grace time, no life is lost); a second wrong press inside wrongLockMs is ignored and one after it counts; three quick wrong keys on a sequence entry cost one life, not three; a correct press inside wrongLockMs is ignored too and the same press after it is a hit with outcome 'hinted'; the boundary in rule 4 for both new locks; rule 5 (hint and skip happen while locked); rule 6 for both; losing the last life still ends the round with reason 'lives'; once mode: a late press after the skip of a middle entry does not count against the next entry.
 >
 > Follow .junie/AGENTS.md. Do not change any file other than src/engine/round.ts and tests/round.test.ts. If 'pnpm test' fails in another test file because of the new locks, do not edit that file: say which test fails and stop. Finish only when 'pnpm typecheck' passes and 'pnpm test' passes or fails only as just described. Do not commit.
+
+## 13. The link from the take-home card to a practice of its three prompts (24 December 2026)
+
+- Session: `session-261224-131722-bxy3`, model `junie-lite/gpt-6-luna` (free Junie Lite plan), 37 model calls. Started from the command line; listed in WebStorm under Agent Sessions.
+- Files it created: `src/practice.ts` (66 lines) and `tests/practice.test.ts` (105 lines). Nothing else.
+- Checked afterwards: before committing, both files were opened in WebStorm in JetBrains Air's Code Review. WebStorm marked nothing in `practice.ts`; it shows one warning mark on the test file, whose text cannot be read with the clicks available. `practice.ts` was also read whole from disk against the prompt. "All Tests" run from WebStorm: 245 passed; `pnpm typecheck` passes. Committed unchanged.
+
+Prompt:
+
+> The take-home card (card.html, opened on the player's phone from a QR code) lists the player's three slowest prompts. It is getting a link, "Practise these three", that opens the game and asks exactly those prompts. Write the small module that builds that link and reads it back: a new file src/practice.ts with tests in tests/practice.test.ts. Do not change the card page or the game; they are wired separately.
+>
+> Read src/card-link.ts (the same ids travel in the card's own address, and its rules for an id are the ones to keep) and src/engine/types.ts first.
+>
+>    import type { DeckEntry, Platform } from './engine/types.ts';
+>
+> 1. export function practiceQuery(deck: string, platform: Platform, ids: readonly string[]): string
+>    The query string for the game's address, starting with '?':
+>      ?deck=<deck>&keymap=<platform>&practice=<id>.<id>.<id>
+>    - at most the first three ids are used; an id that appears twice is used once (first place kept);
+>    - an id that does not match /^[A-Za-z0-9_.$-]{1,80}$/ is left out;
+>    - each id is written with encodeURIComponent and then every '.' inside it replaced by '%2E', exactly as encodePart in src/card-link.ts does, so the dots between ids stay unambiguous;
+>    - deck is written with encodeURIComponent;
+>    - if no id is left, the result is '' (the card then shows no link).
+>    Example: practiceQuery('ide', 'mac', ['GotoDeclaration', '$Undo', 'EditorDuplicate']) is
+>    '?deck=ide&keymap=mac&practice=GotoDeclaration.%24Undo.EditorDuplicate'
+>
+> 2. export function practiceEntries(value: string | null, entries: readonly DeckEntry[]): DeckEntry[]
+>    Reads the value of the `practice` parameter as URLSearchParams.get('practice') returns it (URLSearchParams has already decoded percent signs once, so '%2E' inside an id arrives as '.'; that makes a dot inside an id look like a separator, so this function must also try to join neighbouring parts: see the rule below) and returns the matching entries of the deck, in the order of the link.
+>    - null, '' or a value longer than 300 characters gives [];
+>    - split the value on '.'; walk the parts from the left; at each position take the LONGEST run of consecutive parts that, joined with '.', is the id of an entry in `entries`, and continue after it; a part that starts no known id is skipped;
+>    - an entry is returned once even if the link names it twice; at most three entries are returned;
+>    - it never throws.
+>    Examples, with entries whose ids are 'A', 'B', 'C', 'D' and 'X.Y':
+>      'A.B.C' -> A, B, C;  'A.X.Y.B' -> A, X.Y, B;  'A.nope.B' -> A, B;  'A.A.B' -> A, B;  'A.B.C.D' -> A, B, C;  'X.A' -> A (X alone is no id).
+>
+> Tests in tests/practice.test.ts for every rule and example above. Build the test entries with a small helper (a DeckEntry needs id, name, blurb, group, tier, effect, keys, also, reach; see src/engine/types.ts and how other tests in tests/ make one). Also test the round trip with the real IDE deck: for the first three entries of DECKS.ide.entries.mac (from src/decks/index.ts), new URLSearchParams(practiceQuery('ide', 'mac', ids)).get('practice') given to practiceEntries returns those three entries in order, and the same for a list that contains the id '$Undo' if the deck has it.
+>
+> Follow .junie/AGENTS.md. Create only src/practice.ts and tests/practice.test.ts and change no other file. Finish only when 'pnpm test' and 'pnpm typecheck' both pass (if either fails only because of a file you did not touch, say which and stop). Do not commit.
