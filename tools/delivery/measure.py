@@ -128,8 +128,12 @@ class State:
             )
 
     def seen(self):
+        """What the page did receive, as text: for a shortcut that did not arrive as sent."""
         with self.lock:
-            return list(self.keys)
+            return ', '.join(
+                ' '.join([m for m in ('ctrl', 'alt', 'shift', 'meta') if key.get(m)] + [str(key.get('code'))])
+                for key in self.keys
+            )
 
     def problem(self):
         """None if the page is alive, holds the keyboard and is in the state the mode asks for."""
@@ -364,13 +368,21 @@ KEYSYM = {
 MODIFIER_KEYSYM = {'ctrl': 'ctrl', 'alt': 'alt', 'shift': 'shift', 'meta': 'super'}
 
 
+# Function keys and numpad keys are sent by X keycode (evdev numbering). Sent by name, xdotool
+# adds modifiers of its own for these keys, and the page then sees a different shortcut.
+KEYCODE = {
+    **{f'F{n}': 66 + n for n in range(1, 11)}, 'F11': 95, 'F12': 96,
+    'NumpadDivide': 106, 'NumpadMultiply': 63, 'NumpadSubtract': 82, 'NumpadAdd': 86,
+}
+
+
 def keysym_for(code):
+    if code in KEYCODE:
+        return str(KEYCODE[code])
     if code.startswith('Key') and len(code) == 4:
         return code[3].lower()
     if code.startswith('Digit') and len(code) == 6:
         return code[5]
-    if code.startswith('F') and code[1:].isdigit():
-        return code
     return KEYSYM[code]
 
 
@@ -563,7 +575,9 @@ def outcome(pressed):
         return None
     if got:
         return f'the page got the keydown, then {problem}'
-    return f"the page got nothing and {problem or 'kept the keyboard'}"
+    seen = STATE.seen()
+    got_text = f'the page got other keys ({seen})' if seen else 'the page got nothing'
+    return f"{got_text} and {problem or 'kept the keyboard'}"
 
 
 def main():

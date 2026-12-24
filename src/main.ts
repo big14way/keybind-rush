@@ -1011,6 +1011,9 @@ window.addEventListener(
   { capture: true },
 );
 window.addEventListener('blur', () => keyboard?.releaseAll());
+// The browser's own menu has no place in the game. Shift+F10, the answer to "Run" on Windows, opens
+// it when the press lands outside a round, and the open menu then swallows the next key.
+window.addEventListener('contextmenu', (event) => event.preventDefault());
 
 // A stray "close tab" during a round should ask first instead of losing the player's run.
 window.addEventListener('beforeunload', (event) => {
