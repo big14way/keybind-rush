@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { promptOrder, Round, type RoundEvent, speedPoints, streakFactor } from '../src/engine/round.ts';
 import { createRng } from '../src/engine/rng.ts';
+import { isSimple } from '../src/engine/simple.ts';
 import type { Chord, DeckEntry, Sequence, Tier } from '../src/engine/types.ts';
 
 const chord = (code: string, mods = ''): Chord => ({
@@ -696,5 +697,85 @@ describe('a taught first prompt', () => {
     const hit = events[0] as Extract<RoundEvent, { type: 'hit' }>;
     expect(hit.record.outcome).toBe('hinted');
     expect(Object.hasOwn(hit.record, 'taught')).toBe(false);
+  });
+});
+
+describe('a warm-up', () => {
+  const mixedDeck: DeckEntry[] = [
+    entry('simple-1', 1, 'KeyA'),
+    { ...entry('complex-1', 1, 'KeyB'), keys: chord('KeyB', 'meta ctrl alt') },
+    entry('simple-2', 2, 'KeyC'),
+    { ...entry('complex-2', 2, 'KeyD'), keys: chord('KeyD', 'meta ctrl alt') },
+    entry('simple-3', 3, 'KeyE'),
+    { ...entry('complex-3', 3, 'KeyF'), keys: chord('KeyF', 'meta ctrl alt') },
+  ];
+
+  it('starts with the requested simple prompts, then asks each remaining entry once', () => {
+    const round = new Round(mixedDeck, { seed: 7, warmUp: 3, lockMs: 0 });
+    round.start(0);
+    const order: DeckEntry[] = [];
+
+    for (let index = 0; index < mixedDeck.length; index++) {
+      order.push(round.current!.entry);
+      round.attempt(round.current!.entry.keys as Chord, (index + 1) * 100);
+    }
+
+    expect(order.slice(0, 3).every(({ keys }) => keys.kind === 'chord' && Number(keys.meta) + Number(keys.ctrl) + Number(keys.alt) + Number(keys.shift) <= 1)).toBe(true);
+    expect(new Set(order.map(({ id }) => id)).size).toBe(mixedDeck.length);
+    expect(order.slice(3).map(({ id }) => id).sort()).toEqual(mixedDeck.filter(({ keys }) =>
+      !(keys.kind === 'chord' && Number(keys.meta) + Number(keys.ctrl) + Number(keys.alt) + Number(keys.shift) <= 1),
+    ).map(({ id }) => id).sort());
+  });
+
+  it('keeps promptOrder unchanged when warm-up is zero', () => {
+    const expected = promptOrder(mixedDeck, createRng(7));
+    const round = new Round(mixedDeck, { seed: 7, warmUp: 0, lockMs: 0 });
+
+    round.start(0);
+    const actual = [round.current!.entry];
+    for (let index = 1; index < mixedDeck.length; index++) {
+      round.attempt(round.current!.entry.keys as Chord, index * 100);
+      actual.push(round.current!.entry);
+    }
+
+    expect(actual).toEqual(expected);
+  });
+
+  it('does not warm up a refill after the deck has been through once', () => {
+    const entries = [
+      { ...entry('tier-1-a', 1, 'KeyA'), keys: chord('KeyA', 'meta ctrl alt') },
+      { ...entry('tier-1-b', 1, 'KeyB'), keys: chord('KeyB', 'meta ctrl alt') },
+      entry('tier-2-a', 2, 'KeyC'),
+      entry('tier-2-b', 2, 'KeyD'),
+    ];
+    const round = new Round(entries, { seed: 7, warmUp: 2, lockMs: 0 });
+    round.start(0);
+
+    for (let index = 0; index < entries.length; index++) {
+      round.attempt(round.current!.entry.keys as Chord, (index + 1) * 100);
+    }
+
+    expect(round.current!.entry.tier).toBe(1);
+  });
+
+  it('keeps the supplied order when once mode is enabled', () => {
+    const round = new Round(mixedDeck, { once: true, warmUp: 3, lockMs: 0 });
+
+    round.start(0);
+    const order = [round.current!.entry];
+    for (let index = 1; index < mixedDeck.length; index++) {
+      round.attempt(round.current!.entry.keys as Chord, index * 100);
+      order.push(round.current!.entry);
+    }
+
+    expect(order).toEqual(mixedDeck);
+  });
+
+  it('teaches a simple first prompt when warm-up is enabled', () => {
+    const round = new Round(mixedDeck, { seed: 7, warmUp: 1, teachFirst: true });
+    const events = round.start(0);
+
+    expect(events.map(({ type }) => type)).toEqual(['prompt', 'hint']);
+    expect(isSimple(round.current!.entry.keys)).toBe(true);
   });
 });

@@ -4,6 +4,8 @@
 export interface BoothSettings {
   /** Which prompts are played: IDE shortcuts for a developer event, Arena combos for a fan event. */
   deck: 'ide' | 'arena';
+  /** Which prompts are asked: every shortcut in the deck, or only one key or one modifier and a key. */
+  level: 'all' | 'simple';
   /** Shown on the start screen and the board, for example "Demo Day Lagos". Empty for none. */
   eventName: string;
   seconds: number;
@@ -40,6 +42,7 @@ export interface BoothSettings {
 
 export const DEFAULT_SETTINGS: BoothSettings = {
   deck: 'ide',
+  level: 'all',
   eventName: '',
   seconds: 60,
   lives: 3,
@@ -96,6 +99,7 @@ export function cleanSettings(input: unknown): BoothSettings {
   const flag = (value: unknown, fallback: boolean) => (typeof value === 'boolean' ? value : fallback);
   return {
     deck: raw.deck === 'arena' ? 'arena' : 'ide',
+    level: raw.level === 'simple' ? 'simple' : 'all',
     eventName: text(raw.eventName, LIMITS.eventName, d.eventName),
     seconds: clamp(raw.seconds, LIMITS.seconds, d.seconds),
     lives: clamp(raw.lives, LIMITS.lives, d.lives),
@@ -156,12 +160,14 @@ export interface SessionSettings extends BoothSettings {
 
 /**
  * The address can override stored settings for one visit, without saving anything:
- *   ?deck=ide|arena  ?keymap=mac|win  ?seconds=60  ?lives=3  ?fkeys=0  ?nav=1  ?fn=0  ?mute=1  ?drill=0
+ *   ?deck=ide|arena  ?level=all|simple  ?keymap=mac|win  ?seconds=60  ?lives=3  ?fkeys=0  ?nav=1  ?fn=0  ?mute=1  ?drill=0
  *   ?target=3200  ?targetname=ZED  ?seed=123
  */
 export function withQuery(settings: BoothSettings, query: URLSearchParams): SessionSettings {
   const next: Record<string, unknown> = { ...settings };
   if (query.has('deck')) next.deck = query.get('deck');
+  const level = query.get('level');
+  if (level === 'simple' || level === 'all') next.level = level;
   if (query.has('keymap')) next.keymap = query.get('keymap');
   if (query.has('seconds')) next.seconds = query.get('seconds');
   if (query.has('lives')) next.lives = query.get('lives');

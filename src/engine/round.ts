@@ -1,5 +1,6 @@
 import { type Attempt, attemptMatches, sequenceStepMatches } from './input.ts';
 import { createRng, shuffle } from './rng.ts';
+import { warmUpFirst } from './simple.ts';
 import type { DeckEntry, Tier } from './types.ts';
 
 export interface RoundConfig {
@@ -18,6 +19,8 @@ export interface RoundConfig {
   wrongLockMs: number;
   /** Ask each entry once, in the order given, and end the round when the last one is answered or skipped. */
   once: boolean;
+  /** How many prompts at the start of a round are simple ones when the deck has them. */
+  warmUp: number;
   /** Show the answer on the first prompt of a repeating round. */
   teachFirst: boolean;
   seed: number;
@@ -32,6 +35,7 @@ export const DEFAULT_ROUND: RoundConfig = {
   skipGraceMs: 700,
   wrongLockMs: 350,
   once: false,
+  warmUp: 0,
   teachFirst: false,
   seed: 1,
 };
@@ -105,6 +109,7 @@ export class Round {
   private readonly entries: readonly DeckEntry[];
   private readonly random: () => number;
   private queue: DeckEntry[] = [];
+  private firstQueue = true;
   private phase: 'ready' | 'playing' | 'over' = 'ready';
   private startedAt = 0;
   private shownAt = 0;
@@ -299,7 +304,13 @@ export class Round {
 
   private nextPrompt(now: number): Extract<RoundEvent, { type: 'prompt' }> {
     if (this.queue.length === 0) {
-      this.queue = this.config.once ? [...this.entries] : promptOrder(this.entries, this.random);
+      if (this.config.once) {
+        this.queue = [...this.entries];
+      } else {
+        const order = promptOrder(this.entries, this.random);
+        this.queue = this.firstQueue ? warmUpFirst(order, this.config.warmUp) : order;
+      }
+      this.firstQueue = false;
     }
     let entry = this.queue.shift() as DeckEntry;
     // Never show the same prompt twice in a row when the deck is reshuffled.

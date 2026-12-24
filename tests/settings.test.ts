@@ -109,6 +109,13 @@ describe('booth settings', () => {
     expect(withQuery(DEFAULT_SETTINGS, new URLSearchParams('deck=arena')).deck).toBe('arena');
   });
 
+  it('defaults the level to all and cleans invalid level values', () => {
+    expect(DEFAULT_SETTINGS.level).toBe('all');
+    expect(cleanSettings({ level: 'simple' }).level).toBe('simple');
+    expect(cleanSettings({ level: 'hard' }).level).toBe('all');
+    expect(cleanSettings({ level: 1 }).level).toBe('all');
+  });
+
   it('offers the drill unless staff or the address turn it off', () => {
     expect(DEFAULT_SETTINGS.drill).toBe(true);
     expect(cleanSettings({ drill: false }).drill).toBe(false);
@@ -125,6 +132,19 @@ describe('booth settings', () => {
     expect(withQuery(stored, new URLSearchParams('')).seed).toBeNull();
     expect(withQuery(stored, new URLSearchParams('')).seconds).toBe(90);
     expect(withQuery(stored, new URLSearchParams('keymap=dvorak')).keymap).toBe('auto');
+  });
+
+  it('lets the address override the level for one visit', () => {
+    expect(withQuery(DEFAULT_SETTINGS, new URLSearchParams('level=simple')).level).toBe('simple');
+    expect(withQuery({ ...DEFAULT_SETTINGS, level: 'simple' }, new URLSearchParams('level=all')).level).toBe('all');
+  });
+
+  it('saves and loads the simple level', () => {
+    const storage = memoryStorage();
+    const saved = saveSettings({ ...DEFAULT_SETTINGS, level: 'simple' }, storage);
+
+    expect(saved.level).toBe('simple');
+    expect(loadSettings(storage).level).toBe('simple');
   });
 
   it('lets the address override the target for one visit', () => {
