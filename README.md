@@ -33,6 +33,10 @@ Four pages:
 - the take-home card (`card.html`): opened on a phone from the QR code, it shows the player's three
   prompts and stores nothing.
 
+**Without a network.** Open any one of the four pages once while online and the browser keeps all of
+them: after that the game, the board and the staff page load and run with the cable out, and scores
+stay on the machine. On a phone the game can be added to the home screen and opens like an app.
+
 Not done yet: scanning the QR codes with a real phone, an unattended run over real hours, and measuring
 which shortcuts reach the game on Windows.
 
@@ -45,6 +49,7 @@ which shortcuts reach the game on Windows.
 | Arena deck: 8 abilities, 30 combos | `src/decks/arena.ts` | Tested; names are our own |
 | Round engine: prompts, hints, lives, streaks, scoring, key sequences | `src/engine/` | Tested |
 | Play screen with an on-screen keyboard that lights the answer | `src/main.ts`, `src/ui/` | Works; checked by hand in Chromium |
+| A small editor beside each IDE prompt that shows what the last correct answer does (a line duplicated, a rename, a breakpoint, a search box) | `src/editor-effects.ts`, `src/ui/editor.ts` | 22 effects, each tested; checked by hand in Chromium. Left out on upright screens under 800 px tall |
 | Demo on an idle start screen: a bot plays through the same engine | `src/main.ts` | Works; checked by hand in Chromium |
 | Touch mode for phones and tablets | `src/main.ts`, `src/choices.ts` | Works in a phone-sized frame in Chromium with scripted taps, and on one real phone (an iPhone 17, played by the builder on 24 December 2026) |
 | Board for a second screen: today's scores, now playing, player counts | `board.html`, `src/board.ts`, `src/live.ts` | Works; checked by hand with two tabs in Chromium |
@@ -52,6 +57,7 @@ which shortcuts reach the game on Windows.
 | QR codes, read back in tests by a separate QR reader | `src/ui/qr.ts`, `tests/qr.test.ts` | Tested; not yet scanned with a phone |
 | Take-home card page and its link format | `card.html`, `src/card.ts`, `src/card-link.ts` | Works on the public address; not yet opened from a phone |
 | Soak test: 1,000 rounds per deck by a bot, 0 errors, element count flat (never above 109), memory estimate not growing | `/?soak=1000`, `data/soak/` | Run on 24 December 2026 on macOS; a fast clock, not real hours |
+| Works offline after one visit; installable | `src/offline-worker.js`, `vite.config.ts`, `public/` | Checked on 24 December 2026 in Chromium: opened one page from a local server, stopped the server, then loaded and used all four pages |
 | Key-delivery table for macOS | `data/delivery/macos-chromium.json` | 77 combinations measured |
 
 ## Where the shortcuts come from
@@ -85,7 +91,7 @@ Needs Node 22.18 or newer and pnpm.
 ```sh
 pnpm install
 pnpm dev         # play at the address it prints
-pnpm test        # 123 tests
+pnpm test        # 150 tests
 pnpm deck        # regenerate the deck from the keymap files
 pnpm typecheck
 ```
@@ -99,9 +105,9 @@ shortcuts, `?nav=1` if the keyboard has Delete/Home/End keys, `?mute=1`, `?touch
 - **WebStorm**: the project is a WebStorm project. `.idea/runConfigurations/` holds shared run
   configurations for the dev server, the build, the deck generator, the type check, all tests, and
   debugging in the browser.
-- **Junie** (JetBrains' coding agent, command line, free Lite plan): given four tasks so far: the score
-  export, the take-home card link, key sequences in the round engine, and picking the four tap options
-  for a phone. Each prompt, what Junie changed and what was checked afterwards is
+- **Junie** (JetBrains' coding agent, command line, free Lite plan): given five tasks so far: the score
+  export, the take-home card link, key sequences in the round engine, picking the four tap options
+  for a phone, and what the small editor shows for each action. Each prompt, what Junie changed and what was checked afterwards is
   in `docs/junie-tasks.md`, and each has its own commit. Junie reads its rules from `.junie/AGENTS.md`.
 - The rest of the code so far was written with Claude Code.
 

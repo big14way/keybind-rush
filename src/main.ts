@@ -14,6 +14,7 @@ import { createKeyboard, type OnScreenKeyboard } from './ui/keyboard.ts';
 import { type Keycap, keycaps } from './ui/labels.ts';
 import { qrSvg } from './ui/qr.ts';
 import { createSound } from './ui/sound.ts';
+import { registerOffline } from './offline.ts';
 
 // ---------------------------------------------------------------------------------------------
 // Settings: what staff saved on this machine (see staff.html), with overrides from the address.
@@ -1009,3 +1010,5 @@ if (soak) {
   showAttract();
   requestAnimationFrame(frame);
 }
+
+registerOffline();

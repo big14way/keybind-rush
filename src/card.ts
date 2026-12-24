@@ -7,6 +7,7 @@ import { DECKS, isDeckId } from './decks/index.ts';
 import type { DeckEntry, Platform } from './engine/types.ts';
 import { clear, el } from './ui/dom.ts';
 import { keycaps } from './ui/labels.ts';
+import { registerOffline } from './offline.ts';
 
 const root = document.getElementById('card') as HTMLElement;
 const PLATFORM_NAME: Record<Platform, string> = { mac: 'macOS', win: 'Windows / Linux' };
@@ -76,3 +77,5 @@ function render(showing?: Platform): void {
 
 window.addEventListener('hashchange', () => render());
 render();
+
+registerOffline();

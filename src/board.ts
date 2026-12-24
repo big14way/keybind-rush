@@ -6,6 +6,7 @@ import { type LiveState, openLiveLink } from './live.ts';
 import { loadSettings } from './settings.ts';
 import { dayBoard, dayOf, loadLocks, loadScores, ranked, type ScoreRow } from './store.ts';
 import { clear, el } from './ui/dom.ts';
+import { registerOffline } from './offline.ts';
 
 const query = new URLSearchParams(location.search);
 const ROWS = Math.min(20, Math.max(3, Number(query.get('rows')) || 8));
@@ -121,3 +122,5 @@ window.setInterval(() => {
 }, REFRESH_MS);
 
 render();
+
+registerOffline();

@@ -10,6 +10,7 @@ import { type BoothSettings, cardPageUrl, LIMITS, loadSettings, saveSettings } f
 import { dayBoard, dayOf, loadLocks, loadScores, replaceScores, setLock, toCsv, today } from './store.ts';
 import { clear, el } from './ui/dom.ts';
 import { keycaps } from './ui/labels.ts';
+import { registerOffline } from './offline.ts';
 
 const root = document.getElementById('staff') as HTMLElement;
 const link = openLiveLink();
@@ -376,3 +377,5 @@ link.listen((message) => {
 });
 
 render();
+
+registerOffline();
