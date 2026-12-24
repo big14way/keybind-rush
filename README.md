@@ -46,7 +46,7 @@ which shortcuts reach the game on Windows.
 | Round engine: prompts, hints, lives, streaks, scoring, key sequences | `src/engine/` | Tested |
 | Play screen with an on-screen keyboard that lights the answer | `src/main.ts`, `src/ui/` | Works; checked by hand in Chromium |
 | Demo on an idle start screen: a bot plays through the same engine | `src/main.ts` | Works; checked by hand in Chromium |
-| Touch mode for phones and tablets | `src/main.ts`, `src/choices.ts` | Works in a phone-sized frame in Chromium with scripted taps; first tried on a real iPhone on 24 December 2026, result not yet confirmed |
+| Touch mode for phones and tablets | `src/main.ts`, `src/choices.ts` | Works in a phone-sized frame in Chromium with scripted taps, and on one real phone (an iPhone 17, played by the builder on 24 December 2026) |
 | Board for a second screen: today's scores, now playing, player counts | `board.html`, `src/board.ts`, `src/live.ts` | Works; checked by hand with two tabs in Chromium |
 | Staff page: setup, CSV download, closing the board, keyboard check | `staff.html`, `src/staff.ts`, `src/settings.ts`, `src/store.ts` | Works; checked by hand in Chromium. The keyboard check was tried with scripted key presses only |
 | QR codes, read back in tests by a separate QR reader | `src/ui/qr.ts`, `tests/qr.test.ts` | Tested; not yet scanned with a phone |

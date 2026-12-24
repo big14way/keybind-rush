@@ -9,6 +9,7 @@ import { pickChoices } from './choices.ts';
 import { cardPageUrl, loadSettings, withQuery } from './settings.ts';
 import { dayBoard, loadLocks, loadScores, saveScore, type ScoreRow } from './store.ts';
 import { clear, el } from './ui/dom.ts';
+import { createEditor, type MiniEditor } from './ui/editor.ts';
 import { createKeyboard, type OnScreenKeyboard } from './ui/keyboard.ts';
 import { type Keycap, keycaps } from './ui/labels.ts';
 import { qrSvg } from './ui/qr.ts';
@@ -106,6 +107,7 @@ interface TouchPanel {
   hint(entry: DeckEntry, step: number): void;
 }
 let panel: TouchPanel | null = null;
+let editor: MiniEditor | null = null;
 let playEntries: DeckEntry[] = [];
 let nameInput: HTMLInputElement | null = null;
 
@@ -191,6 +193,8 @@ function show(next: Screen): void {
   bot = null;
   keyboard = null;
   panel = null;
+  editor?.reset();
+  editor = null;
   nameInput = null;
   hud = null;
   window.clearInterval(countdownTimer);
@@ -400,7 +404,14 @@ function showPlay(demo = false): void {
     answer: el('div', { class: 'answer' }),
     card: el('section', { class: 'prompt' }),
   };
-  hud.card.append(hud.group, hud.name, hud.blurb);
+  // The IDE deck gets a tiny editor that shows what each correct answer does.
+  editor = deck.kit.length === 0 ? createEditor() : null;
+  if (editor) {
+    hud.card.classList.add('has-editor');
+    hud.card.append(el('div', { class: 'prompt-text' }, hud.group, hud.name, hud.blurb), editor.element);
+  } else {
+    hud.card.append(hud.group, hud.name, hud.blurb);
+  }
   app.append(
     el(
       'div',
@@ -646,6 +657,7 @@ function handle(events: RoundEvent[]): void {
           hud.group.textContent = event.entry.group;
           hud.name.textContent = event.entry.name;
           hud.name.classList.toggle('is-long', event.entry.name.length > 24);
+          hud.name.classList.toggle('is-mid', event.entry.name.length > 16 && event.entry.name.length <= 24);
           hud.blurb.textContent = event.entry.blurb;
         }
         // Keep the result of the previous prompt on screen; it fades by itself.
@@ -685,6 +697,7 @@ function handle(events: RoundEvent[]): void {
           event.record.outcome === 'hit' ? seconds(event.record.ms) : 'with the hint',
         );
         pulse('is-hit');
+        editor?.play(event.record.entry.effect, event.record.entry.name);
         sound.hit(event.streak);
         break;
       case 'wrong':

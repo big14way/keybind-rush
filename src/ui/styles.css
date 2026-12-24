@@ -826,6 +826,191 @@ a.ghost {
   }
 }
 
+/* Mini editor ----------------------------------------------------------------------------
+   Beside an IDE prompt. Seven lines at most: 7 x 1.45 + 1 of padding fits the prompt card's
+   11.6 units at the smallest screen the layout is budgeted for. */
+
+.prompt.has-editor {
+  flex-direction: row;
+  align-items: center;
+  text-align: left;
+  gap: calc(var(--u) * 3);
+}
+
+.prompt-text {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--u) * 0.9);
+}
+
+.has-editor .prompt-name {
+  font-size: calc(var(--u) * 4.8);
+}
+
+.has-editor .prompt-name.is-mid {
+  font-size: calc(var(--u) * 4);
+}
+
+.has-editor .prompt-name.is-long {
+  font-size: calc(var(--u) * 3.3);
+}
+
+.mini-editor {
+  position: relative;
+  flex: 0 0 calc(var(--u) * 34);
+  align-self: stretch;
+  display: flex;
+  background: #0a0c11;
+  border: 1px solid var(--line);
+  border-radius: calc(var(--u) * 1.2);
+  font-family: var(--mono);
+  font-size: calc(var(--u) * 1.15);
+  line-height: calc(var(--u) * 1.45);
+  overflow: hidden;
+  text-align: left;
+}
+
+.ed-code {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: calc(var(--u) * 0.5) 0;
+  /* From the top, so the status line at the bottom never covers the last line of code. */
+  align-self: flex-start;
+}
+
+.ed-line {
+  display: flex;
+  white-space: pre;
+}
+
+.ed-num {
+  flex: none;
+  width: calc(var(--u) * 3);
+  padding-right: calc(var(--u) * 1);
+  text-align: right;
+  color: #4b5568;
+}
+
+.ed-num.is-breakpoint {
+  color: var(--bad);
+}
+
+.ed-line.is-added {
+  background: color-mix(in srgb, var(--good) 20%, transparent);
+}
+
+.ed-line.is-changed {
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+}
+
+.ed-line.is-removed {
+  background: color-mix(in srgb, var(--bad) 18%, transparent);
+  text-decoration: line-through;
+  opacity: 0.7;
+}
+
+.ed-line.is-selected {
+  background: color-mix(in srgb, var(--accent) 38%, transparent);
+}
+
+.ed-line.is-current {
+  background: color-mix(in srgb, var(--hint) 24%, transparent);
+}
+
+.ed-caret {
+  display: inline-block;
+  width: calc(var(--u) * 0.18);
+  height: calc(var(--u) * 1.3);
+  margin-left: 1px;
+  background: var(--hint);
+  align-self: center;
+  animation: blink 1s steps(1) infinite;
+}
+
+.ed-side {
+  flex: none;
+  width: calc(var(--u) * 8);
+  padding: calc(var(--u) * 0.6) calc(var(--u) * 0.8);
+  border-right: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--muted);
+  display: flex;
+  flex-direction: column;
+}
+
+.ed-side b {
+  color: var(--text);
+}
+
+.ed-side span {
+  padding-left: calc(var(--u) * 0.8);
+}
+
+.ed-tag {
+  position: absolute;
+  top: calc(var(--u) * 0.5);
+  right: calc(var(--u) * 0.8);
+  max-width: 70%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #4b5568;
+  background: #0a0c11;
+  padding-left: calc(var(--u) * 0.6);
+}
+
+.ed-tag.is-done {
+  color: var(--good);
+  font-weight: 700;
+}
+
+.ed-popup {
+  position: absolute;
+  top: calc(var(--u) * 2.4);
+  right: calc(var(--u) * 1);
+  min-width: calc(var(--u) * 13);
+  max-width: 80%;
+  display: flex;
+  flex-direction: column;
+  padding: calc(var(--u) * 0.5) calc(var(--u) * 0.9);
+  background: var(--panel-2);
+  border: 1px solid var(--accent);
+  border-radius: calc(var(--u) * 0.7);
+  box-shadow: 0 calc(var(--u) * 0.6) calc(var(--u) * 1.6) #0009;
+}
+
+.ed-popup b {
+  color: var(--accent);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ed-popup .is-first {
+  color: var(--text);
+  background: color-mix(in srgb, var(--accent) 25%, transparent);
+  margin: 0 calc(var(--u) * -0.4);
+  padding: 0 calc(var(--u) * 0.4);
+  border-radius: calc(var(--u) * 0.3);
+}
+
+.ed-popup span {
+  color: var(--muted);
+}
+
+.ed-status {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 0 calc(var(--u) * 1);
+  background: color-mix(in srgb, var(--good) 16%, #0a0c11);
+  color: var(--good);
+  border-top: 1px solid var(--line);
+}
+
 /* Touch -----------------------------------------------------------------------------------
    A phone or tablet has no keyboard: answers are tapped. The IDE deck offers four shortcuts,
    the Arena deck a pad of its own keys. */
@@ -1025,6 +1210,34 @@ a.ghost {
     font-size: calc(var(--u) * 2.4);
   }
 
+  .prompt.has-editor {
+    flex-direction: column;
+    justify-content: center;
+    text-align: center;
+    gap: calc(var(--u) * 1.6);
+  }
+
+  .prompt-text {
+    flex: none;
+    align-items: center;
+  }
+
+  .has-editor .prompt-name,
+  .has-editor .prompt-name.is-mid {
+    font-size: calc(var(--u) * 3.8);
+  }
+
+  .has-editor .prompt-name.is-long {
+    font-size: calc(var(--u) * 3.2);
+  }
+
+  .mini-editor {
+    flex: none;
+    align-self: stretch;
+    font-size: calc(var(--u) * 1.3);
+    line-height: calc(var(--u) * 1.55);
+  }
+
   .answer {
     height: auto;
     min-height: calc(var(--u) * 7);
@@ -1089,5 +1302,12 @@ a.ghost {
 
   .learn-how {
     text-align: left;
+  }
+}
+
+/* An upright screen too short for the prompt, the editor and four tap options: the editor goes. */
+@media (max-aspect-ratio: 4/5) and (max-height: 799px) {
+  .mini-editor {
+    display: none;
   }
 }
