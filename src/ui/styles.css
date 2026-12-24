@@ -239,10 +239,11 @@ a.ghost {
 .board-list li {
   display: grid;
   grid-template-columns: 2.2ch minmax(0, 1fr) auto;
-  gap: calc(var(--u) * 1.2);
+  gap: calc(var(--u) * 0.9);
   align-items: baseline;
   font-family: var(--mono);
-  font-size: calc(var(--u) * 2);
+  /* Sized so a 13-letter random callsign and a five-digit score fit the side panel side by side. */
+  font-size: calc(var(--u) * 1.65);
   padding: calc(var(--u) * 0.6) calc(var(--u) * 1);
   border-radius: calc(var(--u) * 0.7);
 }
