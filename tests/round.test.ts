@@ -55,7 +55,9 @@ describe('scoring', () => {
 
 describe('round defaults', () => {
   it('uses the configured default skip grace and wrong-input lock', () => {
-    expect(new Round(deck).config).toMatchObject({ skipGraceMs: 700, wrongLockMs: 350, teachFirst: false });
+    const config = new Round(deck).config;
+    expect(config).toMatchObject({ skipGraceMs: 700, wrongLockMs: 350, teachFirst: false });
+    expect(deck.every((entry) => config.askable(entry))).toBe(true);
   });
 });
 
@@ -65,6 +67,157 @@ describe('prompt order', () => {
     expect(order).toEqual([1, 1, 1, 2, 2, 3]);
     const again = promptOrder(deck, createRng(3)).map((e) => e.id);
     expect(promptOrder(deck, createRng(3)).map((e) => e.id)).toEqual(again);
+  });
+});
+
+describe('prompts that may not be asked', () => {
+  const answer = (round: Round, now: number) =>
+    round.attempt(round.current!.entry.keys as Chord, now);
+
+  it('omits entries that are never askable while cycling through the others', () => {
+    const entries = [
+      entry('a', 1, 'KeyA'), entry('b', 1, 'KeyB'), entry('c', 1, 'KeyC'), entry('d', 2, 'KeyD'),
+      entry('blocked-e', 2, 'KeyE'), entry('blocked-f', 3, 'KeyF'),
+    ];
+    const round = new Round(entries, {
+      seed: 7,
+      lockMs: 0,
+      askable: ({ id }) => !id.startsWith('blocked-'),
+    });
+    const prompts: string[] = [];
+
+    round.start(0);
+    for (let index = 0; index < 12; index++) {
+      prompts.push(round.current!.entry.id);
+      answer(round, (index + 1) * 100);
+    }
+
+    expect(prompts).not.toContain('blocked-e');
+    expect(prompts).not.toContain('blocked-f');
+    expect(new Set(prompts)).toEqual(new Set(['a', 'b', 'c', 'd']));
+  });
+
+  it('drops an entry made unaskable after filling the queue', () => {
+    const entries = [entry('a', 1, 'KeyA'), entry('b', 1, 'KeyB'), entry('c', 1, 'KeyC')];
+    const expectedOrder = promptOrder(entries, createRng(13));
+    let refusedId: string | null = null;
+    const round = new Round(entries, {
+      seed: 13,
+      lockMs: 0,
+      askable: ({ id }) => id !== refusedId,
+    });
+
+    round.start(0);
+    answer(round, 100);
+    expect(round.current!.entry.id).toBe(expectedOrder[1]!.id);
+    refusedId = expectedOrder[2]!.id;
+    answer(round, 200);
+
+    expect(round.current!.entry.id).not.toBe(expectedOrder[2]!.id);
+    expect(round.current!.entry.id).not.toBe(refusedId);
+  });
+
+  it('asks an entry again when it becomes askable for the next refill', () => {
+    const entries = [entry('a', 1, 'KeyA'), entry('b', 1, 'KeyB'), entry('c', 1, 'KeyC')];
+    const expectedOrder = promptOrder(entries, createRng(13));
+    let refusedId: string | null = null;
+    const round = new Round(entries, {
+      seed: 13,
+      lockMs: 0,
+      askable: ({ id }) => id !== refusedId,
+    });
+
+    round.start(0);
+    refusedId = expectedOrder[1]!.id;
+    answer(round, 100);
+    expect(round.current!.entry.id).toBe(expectedOrder[2]!.id);
+
+    refusedId = null;
+    answer(round, 200);
+    const afterRefill: string[] = [];
+    for (let index = 0; index < entries.length; index++) {
+      afterRefill.push(round.current!.entry.id);
+      answer(round, (index + 3) * 100);
+    }
+
+    expect(afterRefill).toContain(expectedOrder[1]!.id);
+  });
+
+  it('keeps prompting when every entry is unaskable', () => {
+    const round = new Round(deck.slice(0, 3), { lockMs: 0, askable: () => false });
+
+    expect(round.start(0).map(({ type }) => type)).toEqual(['prompt']);
+    expect(round.current).not.toBeNull();
+    expect(answer(round, 100).map(({ type }) => type)).toEqual(['hit', 'prompt']);
+    expect(round.state).toBe('playing');
+    expect(round.current).not.toBeNull();
+  });
+
+  it('ignores askable in once mode and asks the supplied entries in order', () => {
+    let calls = 0;
+    const entries = deck.slice(0, 3);
+    const round = new Round(entries, {
+      once: true,
+      lockMs: 0,
+      askable: () => {
+        calls += 1;
+        return false;
+      },
+    });
+    round.start(0);
+    const prompts = [round.current!.entry.id];
+    for (let index = 0; index < entries.length; index++) {
+      expect(round.current!.entry.id).toBe(entries[index]!.id);
+      const events = answer(round, (index + 1) * 100);
+      const next = events.find((event) => event.type === 'prompt');
+      if (next?.type === 'prompt') prompts.push(next.entry.id);
+    }
+
+    expect(prompts).toEqual(entries.map(({ id }) => id));
+    expect(calls).toBe(0);
+  });
+
+  it.each([1, 2, 3])('keeps the first pass order for the default predicate with seed %i', (seed) => {
+    const entries = Array.from({ length: 12 }, (_, index) => entry(
+      `seed-${index}`,
+      ((index % 3) + 1) as Tier,
+      `Key${String.fromCharCode(65 + index)}`,
+    ));
+    const expected = promptOrder(entries, createRng(seed)).map(({ id }) => id);
+    const round = new Round(entries, { seed, lockMs: 0 });
+    const prompts: string[] = [];
+
+    round.start(0);
+    for (let index = 0; index < entries.length; index++) {
+      prompts.push(round.current!.entry.id);
+      answer(round, (index + 1) * 100);
+    }
+
+    expect(prompts).toEqual(expected);
+  });
+
+  it('warms up on askable simple entries', () => {
+    const entries = [
+      entry('refused-simple', 1, 'KeyA'),
+      entry('simple-b', 1, 'KeyB'),
+      entry('simple-c', 2, 'KeyC'),
+      { ...entry('complex', 3, 'KeyD'), keys: chord('KeyD', 'meta ctrl alt') },
+    ];
+    const round = new Round(entries, {
+      seed: 7,
+      warmUp: 2,
+      lockMs: 0,
+      askable: ({ id }) => id !== 'refused-simple',
+    });
+    const firstPrompts: DeckEntry[] = [];
+
+    round.start(0);
+    firstPrompts.push(round.current!.entry);
+    answer(round, 100);
+    firstPrompts.push(round.current!.entry);
+
+    expect(firstPrompts.map(({ id }) => id).sort()).toEqual(['simple-b', 'simple-c']);
+    expect(firstPrompts.every(({ keys }) => isSimple(keys))).toBe(true);
   });
 });
 

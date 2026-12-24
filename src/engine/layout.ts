@@ -68,6 +68,13 @@ export function learn(
   return result;
 }
 
+export function certain(evidence: KeyLayout): boolean {
+  const candidates = [US_LAYOUT, QWERTZ_LAYOUT, AZERTY_LAYOUT];
+  return candidates.filter((candidate) =>
+    Array.from(evidence).every(([code, letter]) => candidate.get(code) === letter),
+  ).length <= 1;
+}
+
 export function resolveLayout(evidence: KeyLayout): KeyLayout {
   const candidates = [US_LAYOUT, QWERTZ_LAYOUT, AZERTY_LAYOUT];
   const match = candidates.find((candidate) =>

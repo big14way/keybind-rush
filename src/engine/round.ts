@@ -19,6 +19,8 @@ export interface RoundConfig {
   wrongLockMs: number;
   /** Ask each entry once, in the order given, and end the round when the last one is answered or skipped. */
   once: boolean;
+  /** Whether a prompt may be asked right now; it is called again each time a prompt is drawn, because the answer can change during a round. */
+  askable: (entry: DeckEntry) => boolean;
   /** How many prompts at the start of a round are simple ones when the deck has them. */
   warmUp: number;
   /** Show the answer on the first prompt of a repeating round. */
@@ -35,6 +37,7 @@ export const DEFAULT_ROUND: RoundConfig = {
   skipGraceMs: 700,
   wrongLockMs: 350,
   once: false,
+  askable: () => true,
   warmUp: 0,
   teachFirst: false,
   seed: 1,
@@ -307,16 +310,25 @@ export class Round {
       if (this.config.once) {
         this.queue = [...this.entries];
       } else {
-        const order = promptOrder(this.entries, this.random);
-        this.queue = this.firstQueue ? warmUpFirst(order, this.config.warmUp) : order;
+        this.fillQueue();
       }
-      this.firstQueue = false;
     }
     let entry = this.queue.shift() as DeckEntry;
     // Never show the same prompt twice in a row when the deck is reshuffled.
     if (!this.config.once && entry.id === this.currentEntry?.id && this.queue.length > 0) {
       this.queue.push(entry);
       entry = this.queue.shift() as DeckEntry;
+    }
+    if (!this.config.once) {
+      let askable = this.config.askable(entry);
+      while (!askable && this.queue.length > 0) {
+        entry = this.queue.shift() as DeckEntry;
+        askable = this.config.askable(entry);
+      }
+      if (!askable) {
+        this.fillQueue();
+        entry = this.queue.shift() as DeckEntry;
+      }
     }
     this.currentEntry = entry;
     this.shownAt = now;
@@ -325,6 +337,13 @@ export class Round {
     this.sequenceStep = 0;
     this.promptIndex += 1;
     return { type: 'prompt', entry, index: this.promptIndex };
+  }
+
+  private fillQueue(): void {
+    const askableEntries = this.entries.filter((entry) => this.config.askable(entry));
+    const order = promptOrder(askableEntries.length > 0 ? askableEntries : this.entries, this.random);
+    this.queue = this.firstQueue ? warmUpFirst(order, this.config.warmUp) : order;
+    this.firstQueue = false;
   }
 
   private advanceOrFinish(now: number): RoundEvent[] {

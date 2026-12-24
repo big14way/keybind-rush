@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   AZERTY_LAYOUT,
+  certain,
   cleanEvidence,
   fromLayoutMap,
   layoutName,
@@ -34,6 +35,21 @@ describe('layout tables', () => {
     expect(AZERTY_LAYOUT.get('Semicolon')).toBe('m');
     expect(AZERTY_LAYOUT.has('KeyM')).toBe(false);
     expect(AZERTY_LAYOUT.has('Slash')).toBe(false);
+  });
+});
+
+describe('certain', () => {
+  it.each([
+    ['empty evidence', new Map(), false],
+    ['KeyE typing e', new Map([['KeyE', 'e']]), false],
+    ['KeyY typing y', new Map([['KeyY', 'y']]), false],
+    ['KeyZ typing z', new Map([['KeyZ', 'z']]), true],
+    ['KeyY typing z', new Map([['KeyY', 'z']]), true],
+    ['KeyQ typing a', new Map([['KeyQ', 'a']]), true],
+    ['KeyY typing y and KeyA typing a', new Map([['KeyY', 'y'], ['KeyA', 'a']]), true],
+    ['Dvorak-like KeyS typing o', new Map([['KeyS', 'o']]), true],
+  ])('checks %s', (_label, evidence, expected) => {
+    expect(certain(evidence)).toBe(expected);
   });
 });
 
