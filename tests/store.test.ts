@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dayBoard, dayOf, loadLocks, loadScores, ranked, replaceScores, saveScore, setLock, toCsv, type ScoreRow, today } from '../src/store.ts';
+import { dayBoard, dayOf, loadLocks, loadScores, ranked, replaceScores, saveScore, setDrill, setLock, toCsv, type ScoreRow, today } from '../src/store.ts';
 
 function memoryStorage(initial: Record<string, string> = {}) {
   const data = new Map(Object.entries(initial));
@@ -34,6 +34,48 @@ describe('score store', () => {
     expect(saveScore(row('a', 10, noon), storage)).toHaveLength(1);
   });
 
+  it('stores the drill result on the matching row without changing order or other fields', () => {
+    const first = { ...row('a', 10, noon), drillAsked: 5, drillFromMemory: 1 };
+    const second = row('b', 20, noon + 1);
+    const storage = memoryStorage({ 'keybind-rush.scores.v1': JSON.stringify([first, second]) });
+
+    const updated = setDrill('a', 3, 2, storage);
+
+    expect(updated).toEqual([{ ...first, drillAsked: 3, drillFromMemory: 2 }, second]);
+    expect(loadScores(storage)).toEqual(updated);
+  });
+
+  it('cleans drill counts and replaces the result when called again', () => {
+    const storage = memoryStorage({ 'keybind-rush.scores.v1': JSON.stringify([row('a', 10, noon)]) });
+
+    expect(setDrill('a', 3.9, 8.5, storage)[0]).toMatchObject({ drillAsked: 3, drillFromMemory: 3 });
+    expect(setDrill('a', 2.9, -4, storage)[0]).toMatchObject({ drillAsked: 2, drillFromMemory: 0 });
+    expect(setDrill('a', Number.POSITIVE_INFINITY, Number.NaN, storage)[0]).toMatchObject({ drillAsked: 0, drillFromMemory: 0 });
+    expect(setDrill('a', -1, Number.POSITIVE_INFINITY, storage)[0]).toMatchObject({ drillAsked: 0, drillFromMemory: 0 });
+  });
+
+  it('does not write when the score id is missing', () => {
+    const rows = [row('a', 10, noon)];
+    let writes = 0;
+    const storage = {
+      getItem: () => JSON.stringify(rows),
+      setItem: () => { writes++; },
+    };
+
+    expect(setDrill('missing', 2, 1, storage)).toEqual(rows);
+    expect(writes).toBe(0);
+  });
+
+  it('returns the updated drill result when storage refuses the write', () => {
+    const rows = [row('a', 10, noon)];
+    const storage = {
+      getItem: () => JSON.stringify(rows),
+      setItem: () => { throw new Error('quota'); },
+    };
+
+    expect(setDrill('a', 2, 1, storage)).toEqual([{ ...rows[0], drillAsked: 2, drillFromMemory: 1 }]);
+  });
+
   it('ranks by score, and the earlier run wins a tie', () => {
     const rows = [row('late', 500, noon + 5000), row('top', 900, noon), row('early', 500, noon + 1000)];
     expect(ranked(rows).map((r) => r.id)).toEqual(['top', 'early', 'late']);
@@ -53,11 +95,25 @@ describe('score store', () => {
       { ...row('second', 3, at + 1000), name: 'Lin' },
     ];
 
-    expect(toCsv([])).toBe('name,score,hits,hinted,median_ms,best_streak,deck,platform,day,time\r\n');
+    expect(toCsv([])).toBe('name,score,hits,hinted,median_ms,best_streak,deck,platform,day,time,drill_asked,drill_from_memory\r\n');
     expect(toCsv(rows)).toBe(
-      'name,score,hits,hinted,median_ms,best_streak,deck,platform,day,time\r\n' +
-      'Ada,42,7,2,,4,arena,mac,2026-12-24,09:08:07\r\n' +
-      'Lin,3,1,0,900,1,ide,mac,2026-12-24,09:08:08\r\n',
+      'name,score,hits,hinted,median_ms,best_streak,deck,platform,day,time,drill_asked,drill_from_memory\r\n' +
+      'Ada,42,7,2,,4,arena,mac,2026-12-24,09:08:07,,\r\n' +
+      'Lin,3,1,0,900,1,ide,mac,2026-12-24,09:08:08,,\r\n',
+    );
+  });
+
+  it('exports drill counts at the end and leaves an individually missing count empty', () => {
+    const at = new Date(2026, 11, 24, 9, 8, 7).getTime();
+    const rows = [
+      { ...row('drill', 3, at), drillAsked: 3, drillFromMemory: 0 },
+      { ...row('partial', 2, at), drillAsked: 2 },
+    ];
+
+    expect(toCsv(rows)).toBe(
+      'name,score,hits,hinted,median_ms,best_streak,deck,platform,day,time,drill_asked,drill_from_memory\r\n' +
+      'DRILL,3,1,0,900,1,ide,mac,2026-12-24,09:08:07,3,0\r\n' +
+      'PARTIAL,2,1,0,900,1,ide,mac,2026-12-24,09:08:07,2,\r\n',
     );
   });
 
@@ -72,12 +128,12 @@ describe('score store', () => {
     ];
 
     expect(toCsv(rows)).toBe(
-      'name,score,hits,hinted,median_ms,best_streak,deck,platform,day,time\r\n' +
-      "\"'=SUM(1,2)\",1,1,0,900,1,ide,mac,2026-12-24,09:08:07\r\n" +
-      "'+value,2,1,0,900,1,ide,mac,2026-12-24,09:08:07\r\n" +
-      "'-value,3,1,0,900,1,ide,mac,2026-12-24,09:08:07\r\n" +
-      "'@value,4,1,0,900,1,ide,mac,2026-12-24,09:08:07\r\n" +
-      '"A,""B\nC",5,1,0,900,1,"deck, ""one""\ntwo",mac,2026-12-24,09:08:07\r\n',
+      'name,score,hits,hinted,median_ms,best_streak,deck,platform,day,time,drill_asked,drill_from_memory\r\n' +
+      "\"'=SUM(1,2)\",1,1,0,900,1,ide,mac,2026-12-24,09:08:07,,\r\n" +
+      "'+value,2,1,0,900,1,ide,mac,2026-12-24,09:08:07,,\r\n" +
+      "'-value,3,1,0,900,1,ide,mac,2026-12-24,09:08:07,,\r\n" +
+      "'@value,4,1,0,900,1,ide,mac,2026-12-24,09:08:07,,\r\n" +
+      '"A,""B\nC",5,1,0,900,1,"deck, ""one""\ntwo",mac,2026-12-24,09:08:07,,\r\n',
     );
   });
 });
@@ -89,6 +145,12 @@ describe('closing the day\'s board', () => {
     const board = dayBoard(rows, noon, {});
     expect(board.rows.map((r) => r.id)).toEqual(['early', 'morning']);
     expect(board).toMatchObject({ played: 2, closedAt: null });
+  });
+
+  it('ranks and boards rows the same with or without drill results', () => {
+    const withDrill = rows.map((r, index) => index === 0 ? { ...r, drillAsked: 3, drillFromMemory: 2 } : r);
+    expect(ranked(withDrill).map((r) => r.id)).toEqual(ranked(rows).map((r) => r.id));
+    expect(dayBoard(withDrill, noon, {}).rows.map((r) => r.id)).toEqual(dayBoard(rows, noon, {}).rows.map((r) => r.id));
   });
 
   it('keeps the ranking fixed after closing, and still counts later runs as played', () => {

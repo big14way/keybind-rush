@@ -12,6 +12,10 @@ export interface ScoreRow {
   platform: Platform;
   /** Milliseconds since the epoch. */
   at: number;
+  /** The drill after the round: how many of the player's slowest prompts were asked again. Absent if no drill was played. */
+  drillAsked?: number;
+  /** How many of those the player answered from memory (before the hint) in the drill. */
+  drillFromMemory?: number;
 }
 
 const KEY = 'keybind-rush.scores.v1';
@@ -24,7 +28,7 @@ export function dayOf(at: number): string {
 }
 
 export function toCsv(rows: readonly ScoreRow[]): string {
-  const header = 'name,score,hits,hinted,median_ms,best_streak,deck,platform,day,time';
+  const header = 'name,score,hits,hinted,median_ms,best_streak,deck,platform,day,time,drill_asked,drill_from_memory';
   const csvField = (value: string | number): string => {
     const text = String(value);
     return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
@@ -44,6 +48,8 @@ export function toCsv(rows: readonly ScoreRow[]): string {
       row.platform,
       dayOf(row.at),
       `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`,
+      row.drillAsked ?? '',
+      row.drillFromMemory ?? '',
     ].map(csvField).join(',');
   });
   return [header, ...lines].join('\r\n') + '\r\n';
@@ -66,6 +72,31 @@ export function saveScore(row: ScoreRow, storage: Pick<Storage, 'getItem' | 'set
     // Storage full or blocked: the round still ends normally, the score is just not kept.
   }
   return rows;
+}
+
+/** Writes a drill's result onto a saved score. Returns the stored rows. */
+export function setDrill(
+  id: string,
+  asked: number,
+  fromMemory: number,
+  storage: Pick<Storage, 'getItem' | 'setItem'> = localStorage,
+): ScoreRow[] {
+  const rows = loadScores(storage);
+  const index = rows.findIndex((row) => row.id === id);
+  if (index === -1) return rows;
+
+  const cleanCount = (count: number) => Number.isFinite(count) && count >= 0 ? Math.floor(count) : 0;
+  const drillAsked = cleanCount(asked);
+  const drillFromMemory = Math.min(cleanCount(fromMemory), drillAsked);
+  const updatedRows = rows.map((row, rowIndex) => rowIndex === index
+    ? { ...row, drillAsked, drillFromMemory }
+    : row);
+  try {
+    storage.setItem(KEY, JSON.stringify(updatedRows));
+  } catch {
+    // Storage full or blocked: the drill still ends normally, the result is just not kept.
+  }
+  return updatedRows;
 }
 
 /** Best first; an earlier score wins a tie. */

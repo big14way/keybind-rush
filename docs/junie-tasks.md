@@ -276,3 +276,39 @@ Prompt:
 > Tests to add (keep the existing ones as they are): the order of prompts in once mode for entries of mixed tiers given in an order that tier sorting would change; hit, hit, hit on three entries ends with 'done' and summary().reason === 'done' with three records; the last entry answered after its hint still ends with 'done' and its record's outcome is 'hinted'; the last entry skipped by the timer ends with 'done' and the record's outcome is 'skipped'; a skipped first entry is not asked again; time running out in once mode gives 'time'; lives running out in once mode gives 'lives'; a sequence entry in once mode gives 'step' events and then 'hit' and 'done'; nothing more happens after 'done'; one entry only (the shortest drill); and an ordinary round (once false) given three entries still goes on past three prompts.
 >
 > Follow .junie/AGENTS.md. Do not change any file other than src/engine/round.ts and tests/round.test.ts. If 'pnpm typecheck' fails in another file because of the wider reason type, do not edit that file: say which line fails and stop. Finish only when 'pnpm test' passes and 'pnpm typecheck' either passes or fails only as just described. Do not commit.
+
+## 9. Saving a drill's result with the score (24 December 2026)
+
+- Session: `session-261224-121604-woc0`, model `junie-lite/gpt-6-luna` (free Junie Lite plan), 29 model calls. Started from the command line; listed in WebStorm under Agent Sessions.
+- Files it changed: `src/store.ts` (+32, -1), `tests/store.test.ts` (+73, -11). Nothing else.
+- Checked afterwards: before committing, both files were gone through in WebStorm in JetBrains Air's Code Review (every difference in `store.ts`); WebStorm marked nothing. The diff was also read against the prompt. "All Tests" run from WebStorm: 196 passed, with the drill screens that use this function already in place; `pnpm typecheck` passes. Committed unchanged.
+
+Prompt:
+
+> The game is getting a short drill after each round: the player's slowest prompts (up to three) are asked again once each. Record its result with the player's score. Change src/store.ts and tests/store.test.ts only.
+>
+> Read src/store.ts and tests/store.test.ts first.
+>
+> 1. ScoreRow gets two optional fields, after `at`:
+>    /** The drill after the round: how many of the player's slowest prompts were asked again. Absent if no drill was played. */
+>    drillAsked?: number;
+>    /** How many of those the player answered from memory (before the hint) in the drill. */
+>    drillFromMemory?: number;
+>
+> 2. New function:
+>    /** Writes a drill's result onto a saved score. Returns the stored rows. */
+>    export function setDrill(id: string, asked: number, fromMemory: number, storage: Pick<Storage, 'getItem' | 'setItem'> = localStorage): ScoreRow[]
+>    - loads the rows with loadScores(storage), and on the row whose id matches sets drillAsked and drillFromMemory, leaving every other field and every other row as it was, and keeping the order;
+>    - the numbers are cleaned first: each is floored; anything that is not a finite number, or is below 0, counts as 0; fromMemory can never be more than asked (it is lowered to asked);
+>    - writes the rows back under the same storage key that saveScore uses and returns them;
+>    - if no row has that id, nothing is written (setItem is not called) and the rows are returned as loaded;
+>    - if setItem throws (storage full or blocked), the error is swallowed and the updated rows are still returned, the same way saveScore behaves;
+>    - a second call for the same id replaces the first result.
+>
+> 3. toCsv gets two more columns at the END of each line, after `time`: `drill_asked` and `drill_from_memory`. The header becomes
+>    name,score,hits,hinted,median_ms,best_streak,deck,platform,day,time,drill_asked,drill_from_memory
+>    A row without a drill has both fields empty (the line ends with two commas after the time). A row with drillAsked 3 and drillFromMemory 0 ends with ",3,0". If only one of the two fields is present on a row, treat the missing one as empty. Everything else about toCsv stays as it is.
+>
+> Tests: update the existing toCsv expectations for the new header and the two new columns, and add tests for every bullet above (use a small in-memory storage object with getItem and setItem, as the existing tests do, plus one whose setItem throws and one that counts setItem calls). Also check that dayBoard and ranked give the same result for rows with and without the drill fields.
+>
+> Follow .junie/AGENTS.md. Do not change any file other than src/store.ts and tests/store.test.ts. Finish only when 'pnpm test' and 'pnpm typecheck' both pass (if typecheck fails only in a file you did not touch, say so and stop). Do not commit.
