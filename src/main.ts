@@ -8,7 +8,7 @@ import { rankFor } from './rank.ts';
 import { encodeCard } from './card-link.ts';
 import { pickChoices } from './choices.ts';
 import { cardPageUrl, loadSettings, withQuery } from './settings.ts';
-import { dayBoard, loadLocks, loadScores, saveScore, type ScoreRow } from './store.ts';
+import { dayBoard, loadLocks, loadScores, saveScore, setDrill, type ScoreRow } from './store.ts';
 import { clear, el } from './ui/dom.ts';
 import { createEditor, type MiniEditor } from './ui/editor.ts';
 import { createKeyboard, type OnScreenKeyboard } from './ui/keyboard.ts';
@@ -85,6 +85,8 @@ const NAME_IDLE_MS = 30_000;
 const DEMO_AFTER_MS = 9_000;
 const DEMO_MS = 16_000;
 const RESULT_GUARD_MS = 1_200;
+/** A drill ends by itself when its prompts are done; this only stops one that is left alone. */
+const DRILL_LIMIT_MS = 60_000;
 const NAME_LIMIT = 12;
 
 type Screen = 'attract' | 'demo' | 'name' | 'countdown' | 'play' | 'result';
@@ -118,6 +120,19 @@ let screenSince = clock();
 let callsign = '';
 let round: Round | null = null;
 let lastSummary: RoundSummary | null = null;
+/** The drill after a round: the player's slowest prompts again, once each, with no score. */
+interface Drill {
+  rowId: string;
+  entries: DeckEntry[];
+  /** How many of them were answered from memory in the round itself. */
+  before: number;
+}
+/** Offered on the result screen. */
+let drillOffer: Drill | null = null;
+/** Being played now. */
+let drill: Drill | null = null;
+/** The board and codes beside the result, shown again after the drill. */
+let resultSide: HTMLElement | null = null;
 let countdownTimer = 0;
 let wrongOnPrompt = false;
 /** Staff saved something: read it at the next start screen, never in the middle of a run. */
@@ -207,6 +222,8 @@ function show(next: Screen): void {
   app.dataset.screen = next === 'demo' ? 'play' : next;
   sound.muted = settings.mute || next === 'demo' || soak !== null;
   bot = null;
+  drill = null;
+  if (next !== 'result') drillOffer = null;
   keyboard = null;
   panel = null;
   editor?.reset();
@@ -400,8 +417,9 @@ function comboChips(codes: readonly string[], done: number): HTMLElement {
   return row;
 }
 
-function showPlay(demo = false): void {
+function showPlay(demo = false, drilled: Drill | null = null): void {
   show(demo ? 'demo' : 'play');
+  drill = drilled;
   keyboard = touch ? NO_KEYBOARD : createKeyboard(platform);
   playEntries = entriesForThisMachine();
   panel = touch ? createTouchPanel() : null;
@@ -426,7 +444,20 @@ function showPlay(demo = false): void {
   } else {
     hud.card.append(hud.group, hud.name, hud.blurb);
   }
-  app.append(
+  if (drilled) {
+    // A drill has no clock, score or lives to watch: only how far through it the player is.
+    app.append(
+      el(
+        'div',
+        { class: 'hud' },
+        el('div', { class: 'hud-item' }, el('span', { class: 'hud-label' }, 'Drill'), hud.score),
+        el('div', { class: 'demo-tag is-still' }, 'Once each · no score'),
+      ),
+      hud.card,
+      hud.answer,
+      panel ? panel.element : keyboard.element,
+    );
+  } else app.append(
     el(
       'div',
       { class: 'hud' },
@@ -446,11 +477,13 @@ function showPlay(demo = false): void {
 
   reader.reset();
   wrongOnPrompt = false;
-  round = new Round(playEntries, {
-    durationMs: demo ? DEMO_MS : settings.seconds * 1000,
-    lives: demo ? 0 : settings.lives,
-    seed: (demo ? null : settings.seed) ?? (Math.random() * 2 ** 31) | 0,
-  });
+  round = drilled
+    ? new Round(drilled.entries, { once: true, lives: 0, durationMs: DRILL_LIMIT_MS })
+    : new Round(playEntries, {
+        durationMs: demo ? DEMO_MS : settings.seconds * 1000,
+        lives: demo ? 0 : settings.lives,
+        seed: (demo ? null : settings.seed) ?? (Math.random() * 2 ** 31) | 0,
+      });
   if (demo || soak) bot = { dueAt: 0 };
   renderLives();
   handle(round.start(clock()));
@@ -497,6 +530,19 @@ function showResult(summary: RoundSummary): void {
   const rank = rankFor(DECK_ID, summary.hits, settings.seconds);
   const nextRank = rank.toNext === null ? '' : ` · ${rank.toNext} more from memory for ${rank.nextTitle}`;
 
+  const slow = summary.slowest;
+  drillOffer =
+    settings.drill && !soak && slow.length > 0
+      ? { rowId: row.id, entries: slow.map((record) => record.entry), before: slow.filter((record) => record.outcome === 'hit').length }
+      : null;
+  resultSide = el(
+    'aside',
+    { class: 'side' },
+    el('h2', {}, "Today's best"),
+    boardList(todays.slice(0, codes.childElementCount > 0 ? 3 : 8), row.id),
+    codes.childElementCount > 0 ? codes : null,
+  );
+
   const stat = (label: string, value: string) =>
     el('div', { class: 'stat' }, el('span', { class: 'stat-value' }, value), el('span', { class: 'stat-label' }, label));
 
@@ -530,16 +576,68 @@ function showResult(summary: RoundSummary): void {
       ),
       el('h2', {}, 'Three to learn before you come back'),
       learn,
-      touch ? againButton() : el('p', { class: 'cta' }, 'Press Enter to play again'),
+      nextSteps(),
     ),
+    resultSide,
+  );
+}
+
+const COUNT_WORD = ['none', 'one', 'two', 'three'];
+
+/** What the player can do from a result: drill the prompts that went worst, or play again. */
+function nextSteps(): HTMLElement {
+  const these = drillOffer ? `these ${COUNT_WORD[drillOffer.entries.length] ?? drillOffer.entries.length}` : '';
+  if (!touch) {
+    return el('p', { class: 'cta' }, drillOffer ? `Press Space to drill ${these} · Enter to play again` : 'Press Enter to play again');
+  }
+  const again = againButton();
+  if (!drillOffer) return again;
+  again.classList.add('is-plain');
+  const start = el('button', { class: 'big-button', type: 'button' }, `Drill ${these}`);
+  start.addEventListener('click', () => {
+    if (clock() - screenSince >= RESULT_GUARD_MS) startDrill();
+  });
+  return el('div', { class: 'next-steps' }, start, again);
+}
+
+function startDrill(): void {
+  const offer = drillOffer;
+  if (!offer) return;
+  showPlay(false, offer);
+}
+
+function showDrillDone(summary: RoundSummary, played: Drill): void {
+  const asked = played.entries.length;
+  const fromMemory = summary.records.filter((record) => record.outcome === 'hit').length;
+  setDrill(played.rowId, asked, fromMemory, scoreStorage);
+  show('result');
+  sound.over();
+
+  const learn = el('ol', { class: 'learn' });
+  for (const record of summary.records) learn.append(learnRow(record));
+
+  app.append(
+    header(),
     el(
-      'aside',
-      { class: 'side' },
-      el('h2', {}, "Today's best"),
-      boardList(todays.slice(0, codes.childElementCount > 0 ? 3 : 8), row.id),
-      codes.childElementCount > 0 ? codes : null,
+      'section',
+      { class: 'result' },
+      el(
+        'div',
+        { class: 'result-top' },
+        el(
+          'div',
+          { class: 'result-main' },
+          el('p', { class: 'eyebrow' }, 'Drill done'),
+          el('h1', { class: 'result-score' }, `${fromMemory} of ${asked}`, el('span', { class: 'rank' }, 'from memory')),
+          el('p', { class: 'lede' }, `${callsign} · in the round it was ${played.before} of ${asked}`),
+        ),
+      ),
+      el('h2', {}, 'The same prompts, straight after the round'),
+      learn,
+      nextSteps(),
     ),
   );
+  if (resultSide) app.append(resultSide);
 }
 
 function code(address: string, label: string): HTMLElement {
@@ -678,6 +776,7 @@ function handle(events: RoundEvent[]): void {
           hud.name.classList.toggle('is-mid', event.entry.name.length > 16 && event.entry.name.length <= 24);
           hud.blurb.textContent = event.entry.blurb;
         }
+        if (drill) hud.score.textContent = `${event.index} of ${drill.entries.length}`;
         // Keep the result of the previous prompt on screen; it fades by itself.
         if (event.index === 1) answerLine('wait', touch ? deck.waitingTouch : deck.waiting);
         panel?.prompt(event.entry);
@@ -704,12 +803,12 @@ function handle(events: RoundEvent[]): void {
         sound.tick();
         break;
       case 'hit':
-        hud.score.textContent = String(event.score);
+        if (!drill) hud.score.textContent = String(event.score);
         hud.streak.textContent = String(event.streak);
         wrongOnPrompt = false;
         answerLine(
           'good',
-          `+${event.record.points}`,
+          drill ? (event.record.outcome === 'hit' ? 'From memory:' : 'Got it:') : `+${event.record.points}`,
           el('span', { class: 'answer-name' }, event.record.entry.name),
           capElements(event.record.entry.keys, 'is-small'),
           event.record.outcome === 'hit' ? seconds(event.record.ms) : 'with the hint',
@@ -739,6 +838,7 @@ function handle(events: RoundEvent[]): void {
         break;
       case 'over':
         if (screen === 'demo') showAttract();
+        else if (drill && round) showDrillDone(round.summary(), drill);
         else if (round) showResult(round.summary());
         if (soak) soakRoundDone();
         return;
@@ -816,7 +916,10 @@ function onKeyDown(event: KeyboardEvent): void {
 
   if (screen === 'result') {
     if (now - screenSince < RESULT_GUARD_MS) return;
-    if (event.key === 'Enter' || event.key === ' ') {
+    if (event.key === ' ' && drillOffer) {
+      event.preventDefault();
+      startDrill();
+    } else if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
       showName();
     } else if (event.key === 'Escape') {
@@ -948,7 +1051,7 @@ function step(): void {
       hud.timeFill.style.transform = `scaleX(${left / round.config.durationMs})`;
       hud.timeFill.classList.toggle('is-low', screen === 'play' && left < 10_000);
       // Four times a second is plenty for a board people glance at.
-      if (screen === 'play' && now - lastLiveSent > 250) {
+      if (screen === 'play' && !drill && now - lastLiveSent > 250) {
         lastLiveSent = now;
         link.send({
           type: 'live',
@@ -1008,6 +1111,7 @@ declare global {
       current: () => DeckEntry | null;
       soak: () => typeof soak;
       touch: () => boolean;
+      drill: () => { offered: boolean; playing: boolean };
     };
   }
 }
@@ -1017,6 +1121,7 @@ window.keybindRush = {
   current: () => round?.current?.entry ?? null,
   soak: () => soak,
   touch: () => touch,
+  drill: () => ({ offered: drillOffer !== null, playing: drill !== null }),
 };
 
 if (soak) {

@@ -698,6 +698,20 @@ a.ghost {
   font-size: calc(var(--u) * 1.9);
 }
 
+.demo-tag.is-still {
+  animation: none;
+  background: var(--panel-2);
+  color: var(--text);
+  border: 1px solid var(--line);
+}
+
+.next-steps {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(var(--u) * 1.4);
+}
+
 .demo-tag {
   margin-left: auto;
   align-self: center;

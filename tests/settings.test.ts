@@ -65,6 +65,15 @@ describe('booth settings', () => {
     expect(withQuery(DEFAULT_SETTINGS, new URLSearchParams('deck=arena')).deck).toBe('arena');
   });
 
+  it('offers the drill unless staff or the address turn it off', () => {
+    expect(DEFAULT_SETTINGS.drill).toBe(true);
+    expect(cleanSettings({ drill: false }).drill).toBe(false);
+    expect(cleanSettings({ drill: 'no' }).drill).toBe(true);
+    expect(withQuery(DEFAULT_SETTINGS, new URLSearchParams('drill=0')).drill).toBe(false);
+    expect(withQuery({ ...DEFAULT_SETTINGS, drill: false }, new URLSearchParams('drill=1')).drill).toBe(true);
+    expect(withQuery({ ...DEFAULT_SETTINGS, drill: false }, new URLSearchParams('')).drill).toBe(false);
+  });
+
   it('lets the address override stored settings for one visit', () => {
     const stored = { ...DEFAULT_SETTINGS, seconds: 90, mute: false };
     const session = withQuery(stored, new URLSearchParams('seconds=20&mute=1&keymap=win&fkeys=0&nav=1&seed=7'));

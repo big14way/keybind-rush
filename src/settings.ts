@@ -17,6 +17,8 @@ export interface BoothSettings {
   /** Show an fn keycap next to F-keys in hints (Mac laptops). */
   fnHint: boolean;
   mute: boolean;
+  /** After a round, offer a short drill of the player's slowest prompts. */
+  drill: boolean;
   /** Where the QR code on the result screen leads, for example a sign-up page. Empty for no code. */
   signupUrl: string;
   /** The words next to that QR code. */
@@ -40,6 +42,7 @@ export const DEFAULT_SETTINGS: BoothSettings = {
   navigationKeys: null,
   fnHint: true,
   mute: false,
+  drill: true,
   signupUrl: '',
   signupLabel: 'Scan to sign up',
   publicUrl: '',
@@ -84,6 +87,7 @@ export function cleanSettings(input: unknown): BoothSettings {
     navigationKeys: typeof raw.navigationKeys === 'boolean' ? raw.navigationKeys : null,
     fnHint: flag(raw.fnHint, d.fnHint),
     mute: flag(raw.mute, d.mute),
+    drill: flag(raw.drill, d.drill),
     signupUrl: cleanUrl(raw.signupUrl),
     signupLabel: text(raw.signupLabel, LIMITS.signupLabel, d.signupLabel) || d.signupLabel,
     publicUrl: cleanUrl(raw.publicUrl),
@@ -117,7 +121,8 @@ export interface SessionSettings extends BoothSettings {
 
 /**
  * The address can override stored settings for one visit, without saving anything:
- *   ?deck=ide|arena  ?keymap=mac|win  ?seconds=60  ?lives=3  ?fkeys=0  ?nav=1  ?fn=0  ?mute=1  ?seed=123
+ *   ?deck=ide|arena  ?keymap=mac|win  ?seconds=60  ?lives=3  ?fkeys=0  ?nav=1  ?fn=0  ?mute=1  ?drill=0
+ *   ?seed=123
  */
 export function withQuery(settings: BoothSettings, query: URLSearchParams): SessionSettings {
   const next: Record<string, unknown> = { ...settings };
@@ -129,6 +134,7 @@ export function withQuery(settings: BoothSettings, query: URLSearchParams): Sess
   if (query.has('nav')) next.navigationKeys = query.get('nav') === '1';
   if (query.has('fn')) next.fnHint = query.get('fn') !== '0';
   if (query.has('mute')) next.mute = query.get('mute') === '1';
+  if (query.has('drill')) next.drill = query.get('drill') !== '0';
   const seed = Number(query.get('seed'));
   return {
     ...cleanSettings(next),

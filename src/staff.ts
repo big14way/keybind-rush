@@ -104,6 +104,10 @@ function setupSection(): HTMLElement {
     ['no', 'Sound on'],
     ['yes', 'Sound off'],
   ]);
+  const drill = select(settings.drill ? 'yes' : 'no', [
+    ['yes', 'Offer it on the result screen'],
+    ['no', 'No drill'],
+  ]);
   const signupUrl = input('url', settings.signupUrl, { placeholder: 'https://… (leave empty for no QR code)' });
   const signupLabel = input('text', settings.signupLabel, { maxlength: String(LIMITS.signupLabel) });
   const publicUrl = input('url', settings.publicUrl, { placeholder: 'https://… (only if this machine runs the game locally)' });
@@ -122,6 +126,7 @@ function setupSection(): HTMLElement {
       navigationKeys: navigationKeys.value === 'auto' ? null : navigationKeys.value === 'yes',
       fnHint: fnHint.value === 'yes',
       mute: mute.value === 'yes',
+      drill: drill.value === 'yes',
       signupUrl: typedUrl,
       signupLabel: signupLabel.value,
       publicUrl: publicUrl.value,
@@ -149,6 +154,7 @@ function setupSection(): HTMLElement {
       field('Delete, Home and End keys', 'Most laptops have none.', navigationKeys),
       field('fn hint', 'Only matters on the macOS keymap.', fnHint),
       field('Sound', '', mute),
+      field('Drill after the round', "The player's three slowest prompts again, once each, with no score.", drill),
       field('Sign-up link', 'Shown as a QR code on the result screen.', signupUrl),
       field('Words next to the QR code', '', signupLabel),
       field(
