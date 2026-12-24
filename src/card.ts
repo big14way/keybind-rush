@@ -3,19 +3,18 @@
 // address itself and the deck built into the page: nothing is stored and nothing is sent.
 
 import { decodeCard } from './card-link.ts';
-import { IDE_DECK } from './decks/ide.generated.ts';
+import { DECKS, isDeckId } from './decks/index.ts';
 import type { DeckEntry, Platform } from './engine/types.ts';
 import { clear, el } from './ui/dom.ts';
 import { keycaps } from './ui/labels.ts';
 
 const root = document.getElementById('card') as HTMLElement;
-const DECKS: Record<string, Record<Platform, readonly DeckEntry[]>> = { ide: IDE_DECK };
 const PLATFORM_NAME: Record<Platform, string> = { mac: 'macOS', win: 'Windows / Linux' };
 
 function caps(entry: DeckEntry, platform: Platform): HTMLElement {
   const row = el('span', { class: 'caps' });
   keycaps(entry.keys, platform).forEach((cap, index) => {
-    if (index > 0) row.append(el('span', { class: 'caps-join' }, entry.keys.kind === 'double' ? 'then' : '+'));
+    if (index > 0) row.append(el('span', { class: 'caps-join' }, entry.keys.kind === 'chord' ? '+' : 'then'));
     row.append(el('kbd', { class: 'cap', title: cap.name ?? cap.label }, cap.label, cap.name ? el('small', {}, cap.name) : null));
   });
   return row;
@@ -28,8 +27,9 @@ function brand(): HTMLElement {
 function render(showing?: Platform): void {
   clear(root);
   const card = decodeCard(location.hash);
-  const deck = card ? DECKS[card.deck] : undefined;
-  if (!card || !deck) {
+  const info = card && isDeckId(card.deck) ? DECKS[card.deck] : undefined;
+  const deck = info?.entries;
+  if (!card || !info || !deck) {
     root.append(
       brand(),
       el('h1', {}, 'This card link is incomplete'),
@@ -54,6 +54,8 @@ function render(showing?: Platform): void {
   }
   if (list.childElementCount === 0) list.append(el('li', {}, el('span', { class: 'c-blurb' }, 'These shortcuts are not in this version of the game.')));
 
+  // A deck with its own kit uses the same keys everywhere, so there is nothing to switch.
+  const sameKeys = info.kit.length > 0;
   const switcher = el('button', { type: 'button', class: 'c-switch' }, `Show the ${PLATFORM_NAME[other]} keys`);
   switcher.addEventListener('click', () => render(other));
 
@@ -61,10 +63,14 @@ function render(showing?: Platform): void {
     brand(),
     el('p', { class: 'eyebrow' }, card.name ? `${card.name} · ${card.score.toLocaleString('en-US')} points` : `${card.score.toLocaleString('en-US')} points`),
     el('h1', {}, card.ids.length === 1 ? 'One to learn before you come back' : 'To learn before you come back'),
-    el('p', { class: 'c-lede' }, `These were your slowest in the round. Keys shown for ${PLATFORM_NAME[platform]}.`),
+    el('p', { class: 'c-lede' }, sameKeys ? 'These were your slowest in the round.' : `These were your slowest in the round. Keys shown for ${PLATFORM_NAME[platform]}.`),
     list,
-    switcher,
-    el('p', { class: 'c-foot' }, 'Shortcuts are the default keymap of JetBrains IDEs. This page keeps nothing about you.'),
+    ...(sameKeys ? [] : [switcher]),
+    el(
+      'p',
+      { class: 'c-foot' },
+      sameKeys ? 'This page keeps nothing about you.' : 'Shortcuts are the default keymap of JetBrains IDEs. This page keeps nothing about you.',
+    ),
   );
 }
 

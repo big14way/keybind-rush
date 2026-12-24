@@ -1,6 +1,7 @@
 // The second screen: today's scores in large type, who is playing now, and how many have played.
 // Open it in another window of the same browser as the game and drag it to the second monitor.
 
+import { DECKS } from './decks/index.ts';
 import { type LiveState, openLiveLink } from './live.ts';
 import { loadSettings } from './settings.ts';
 import { dayBoard, dayOf, loadLocks, loadScores, ranked, type ScoreRow } from './store.ts';
@@ -31,7 +32,7 @@ function row(score: ScoreRow, rank: number): HTMLElement {
     { class: `b-row${rank === 1 ? ' is-first' : ''}${fresh ? ' is-fresh' : ''}` },
     el('span', { class: 'b-rank' }, String(rank)),
     el('span', { class: 'b-name' }, score.name),
-    el('span', { class: 'b-hits' }, `${score.hits} from memory`),
+    el('span', { class: 'b-hits' }, `${score.hits} without a hint`),
     el('span', { class: 'b-score' }, number(score.score)),
   );
 }
@@ -39,14 +40,17 @@ function row(score: ScoreRow, rank: number): HTMLElement {
 function render(): void {
   const now = Date.now();
   const all = loadScores();
-  const board = dayBoard(all, now, loadLocks());
+  const settings = loadSettings();
+  // One machine runs one deck at a time, and scores from different decks are not comparable.
+  const board = dayBoard(all, now, loadLocks(), settings.deck);
   const todays = board.rows;
-  const best = ranked(all)[0];
-  const eventName = loadSettings().eventName;
+  const ofDeck = all.filter((score) => score.deck === settings.deck);
+  const best = ranked(ofDeck)[0];
+  const eventName = settings.eventName;
   const liveNow = live && performance.now() - liveAt < LIVE_STALE_MS ? live : null;
 
   // Skip the DOM work when nothing visible changed.
-  const next = JSON.stringify([todays.slice(0, ROWS).map((r) => r.id), all.length, liveNow, lastRowId, dayOf(now), board.closedAt, eventName]);
+  const next = JSON.stringify([todays.slice(0, ROWS).map((r) => r.id), all.length, liveNow, lastRowId, dayOf(now), board.closedAt, eventName, settings.deck]);
   if (next === signature) return;
   signature = next;
 
@@ -80,13 +84,13 @@ function render(): void {
           el('span', { class: 'b-live-score' }, number(liveNow.score)),
           el('span', { class: 'b-live-time' }, `${liveNow.secondsLeft} s`),
         )
-      : el('section', { class: 'b-live' }, el('span', { class: 'b-live-tag' }, 'Free now'), el('span', { class: 'b-live-prompt' }, '60 seconds. How many shortcuts do your hands know?')),
+      : el('section', { class: 'b-live' }, el('span', { class: 'b-live-tag' }, 'Free now'), el('span', { class: 'b-live-prompt' }, `${settings.seconds} seconds. ${DECKS[settings.deck].headline.join(' ')}`)),
     list,
     el(
       'footer',
       { class: 'b-foot' },
       stat(number(board.played), 'played today'),
-      stat(number(all.length), 'played in all'),
+      stat(number(ofDeck.length), 'played in all'),
       stat(best ? number(best.score) : 'none', best ? `all-time best · ${best.name}` : 'all-time best'),
     ),
   );

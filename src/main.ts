@@ -1,4 +1,4 @@
-import { IDE_DECK } from './decks/ide.generated.ts';
+import { DECKS } from './decks/index.ts';
 import { InputReader } from './engine/input.ts';
 import { type PromptRecord, Round, type RoundEvent, type RoundSummary } from './engine/round.ts';
 import type { Binding, DeckEntry, Platform, Reach } from './engine/types.ts';
@@ -31,12 +31,18 @@ const settings = {
 };
 const blocked = new Set(settings.blocked);
 
-const DECK_ID = 'ide';
+const deck = DECKS[settings.deck];
+const DECK_ID = deck.id;
+const abilityByCode = new Map(deck.kit.map((ability) => [ability.code, ability]));
 const RESULT_IDLE_MS = 30_000;
+const NAME_IDLE_MS = 30_000;
+/** A start screen nobody touches plays a short demo, then comes back. */
+const DEMO_AFTER_MS = 9_000;
+const DEMO_MS = 16_000;
 const RESULT_GUARD_MS = 1_200;
 const NAME_LIMIT = 12;
 
-type Screen = 'attract' | 'name' | 'countdown' | 'play' | 'result';
+type Screen = 'attract' | 'demo' | 'name' | 'countdown' | 'play' | 'result';
 
 const app = document.getElementById('app') as HTMLElement;
 const sound = createSound();
@@ -55,6 +61,8 @@ let countdownTimer = 0;
 let wrongOnPrompt = false;
 /** Staff saved something: read it at the next start screen, never in the middle of a run. */
 let reloadWhenIdle = false;
+/** The demo's player: when it presses next, and how far into a combo it is. */
+let bot: { dueAt: number } | null = null;
 
 // Elements of the play screen that change during a round.
 let hud: {
@@ -84,7 +92,7 @@ function reach(): Reach {
 }
 
 function entriesForThisMachine(): DeckEntry[] {
-  return playable(IDE_DECK[platform], reach(), {
+  return playable(deck.entries[platform], reach(), {
     functionKeys: settings.functionKeys,
     navigationKeys: settings.navigationKeys,
   }).filter((entry) => !blocked.has(entry.id));
@@ -100,7 +108,7 @@ function capElements(binding: Binding, extraClass = ''): HTMLElement {
   const caps = capsFor(binding);
   const row = el('span', { class: `caps ${extraClass}`.trim() });
   caps.forEach((cap, index) => {
-    if (index > 0) row.append(el('span', { class: 'caps-join' }, binding.kind === 'double' ? 'then' : '+'));
+    if (index > 0) row.append(el('span', { class: 'caps-join' }, binding.kind === 'chord' ? '+' : 'then'));
     row.append(
       el('kbd', { class: 'cap', title: cap.name ?? cap.label }, cap.label, cap.name ? el('small', {}, cap.name) : null),
     );
@@ -120,7 +128,10 @@ function randomCallsign(): string {
 function show(next: Screen): void {
   screen = next;
   screenSince = performance.now();
-  app.dataset.screen = next;
+  // The demo is the play screen with a bot at the keys, so it shares the play screen's layout.
+  app.dataset.screen = next === 'demo' ? 'play' : next;
+  sound.muted = settings.mute || next === 'demo';
+  bot = null;
   keyboard = null;
   hud = null;
   window.clearInterval(countdownTimer);
@@ -164,7 +175,7 @@ function showAttract(): void {
   }
   show('attract');
   link.send({ type: 'idle' });
-  const best = dayBoard(loadScores(), Date.now(), loadLocks()).rows.slice(0, 5);
+  const best = dayBoard(loadScores(), Date.now(), loadLocks(), DECK_ID).rows.slice(0, 5);
   const count = entriesForThisMachine().length;
   const fullscreen = el('button', { class: 'ghost', type: 'button' }, 'Fullscreen');
   fullscreen.addEventListener('click', () => {
@@ -174,25 +185,22 @@ function showAttract(): void {
     header(),
     el(
       'section',
-      { class: 'hero' },
+      { class: deck.kit.length > 0 ? 'hero has-kit' : 'hero' },
       el(
         'p',
         { class: 'eyebrow' },
-        `${settings.eventName ? `${settings.eventName} · ` : ''}${settings.seconds} seconds · ${count} real IDE shortcuts`,
+        `${settings.eventName ? `${settings.eventName} · ` : ''}${settings.seconds} seconds · ${count} ${deck.countLabel}`,
       ),
-      el('h1', {}, 'How many shortcuts', el('br'), 'do your hands know?'),
-      el(
-        'p',
-        { class: 'lede' },
-        'An action appears. Press its shortcut. Stuck? Wait two seconds and the keys light up.',
-      ),
+      el('h1', {}, deck.headline[0], el('br'), deck.headline[1]),
+      el('p', { class: 'lede' }, deck.lede),
+      deck.kit.length > 0 ? kitGrid() : null,
       el('p', { class: 'cta' }, 'Press any key to start'),
     ),
     el('aside', { class: 'side' }, el('h2', {}, "Today's best"), boardList(best)),
     el(
       'footer',
       { class: 'foot' },
-      el('span', {}, platform === 'mac' ? 'macOS keymap' : 'Windows / Linux keymap'),
+      el('span', {}, deck.kit.length > 0 ? 'Arena deck' : platform === 'mac' ? 'macOS keymap' : 'Windows / Linux keymap'),
       el('span', { class: 'foot-actions' }, el('a', { class: 'ghost', href: './staff.html' }, 'Staff'), fullscreen),
     ),
   );
@@ -223,9 +231,20 @@ function renderName(): void {
 
 function showCountdown(): void {
   show('countdown');
-  let left = 3;
-  const number = el('div', { class: 'count' }, String(left));
-  app.append(header(), el('section', { class: 'hero' }, el('p', { class: 'eyebrow' }, `Ready, ${callsign}`), number));
+  // A deck with its own kit shows it during a longer countdown: that is all the teaching there is.
+  const withKit = deck.kit.length > 0;
+  let left = withKit ? 5 : 3;
+  const number = el('div', { class: `count${withKit ? ' is-small' : ''}` }, String(left));
+  app.append(
+    header(),
+    el(
+      'section',
+      { class: 'hero' },
+      el('p', { class: 'eyebrow' }, withKit ? `Ready, ${callsign}. Your kit:` : `Ready, ${callsign}`),
+      withKit ? kitGrid() : null,
+      number,
+    ),
+  );
   sound.tick();
   countdownTimer = window.setInterval(() => {
     left -= 1;
@@ -236,11 +255,37 @@ function showCountdown(): void {
     }
     number.textContent = String(left);
     sound.tick();
-  }, 700);
+  }, withKit ? 1000 : 700);
 }
 
-function showPlay(): void {
-  show('play');
+/** The deck's abilities and the keys they sit on. */
+function kitGrid(): HTMLElement {
+  const grid = el('div', { class: 'kit' });
+  for (const ability of deck.kit) {
+    grid.append(
+      el(
+        'div',
+        { class: 'kit-item' },
+        el('kbd', { class: 'cap' }, ability.key),
+        el('span', { class: 'kit-name' }, ability.name, el('small', {}, ability.blurb)),
+      ),
+    );
+  }
+  return grid;
+}
+
+/** A sequence prompt as a row of ability names; `done` of them are already pressed. */
+function comboChips(codes: readonly string[], done: number): HTMLElement {
+  const row = el('span', { class: 'chips' });
+  codes.forEach((code, index) => {
+    if (index > 0) row.append(el('span', { class: 'chip-arrow' }, '→'));
+    row.append(el('span', { class: `chip${index < done ? ' is-done' : ''}` }, abilityByCode.get(code)?.name ?? code));
+  });
+  return row;
+}
+
+function showPlay(demo = false): void {
+  show(demo ? 'demo' : 'play');
   keyboard = createKeyboard(platform);
   const timeFill = el('span', { class: 'time-fill' });
   hud = {
@@ -263,9 +308,10 @@ function showPlay(): void {
       el('div', { class: 'hud-item' }, el('span', { class: 'hud-label' }, 'Time'), hud.timeText),
       el('div', { class: 'hud-item' }, el('span', { class: 'hud-label' }, 'Score'), hud.score),
       el('div', { class: 'hud-item' }, el('span', { class: 'hud-label' }, 'Streak'), hud.streak),
-      settings.lives > 0
+      settings.lives > 0 && !demo
         ? el('div', { class: 'hud-item' }, el('span', { class: 'hud-label' }, 'Lives'), hud.lives)
         : null,
+      demo ? el('div', { class: 'demo-tag' }, 'Demo · press any key to play') : null,
     ),
     el('div', { class: 'time-bar' }, timeFill),
     hud.card,
@@ -276,10 +322,11 @@ function showPlay(): void {
   reader.reset();
   wrongOnPrompt = false;
   round = new Round(entriesForThisMachine(), {
-    durationMs: settings.seconds * 1000,
-    lives: settings.lives,
-    seed: settings.seed ?? (Math.random() * 2 ** 31) | 0,
+    durationMs: demo ? DEMO_MS : settings.seconds * 1000,
+    lives: demo ? 0 : settings.lives,
+    seed: (demo ? null : settings.seed) ?? (Math.random() * 2 ** 31) | 0,
   });
+  if (demo) bot = { dueAt: 0 };
   renderLives();
   handle(round.start(performance.now()));
 }
@@ -297,7 +344,7 @@ function showResult(summary: RoundSummary): void {
     platform,
     at: Date.now(),
   };
-  const board = dayBoard(saveScore(row), row.at, loadLocks());
+  const board = dayBoard(saveScore(row), row.at, loadLocks(), DECK_ID);
   const todays = board.rows;
   link.send({ type: 'score', row });
   const place = todays.findIndex((r) => r.id === row.id) + 1;
@@ -417,20 +464,37 @@ function handle(events: RoundEvent[]): void {
     if (!hud || !keyboard) return;
     switch (event.type) {
       case 'prompt':
-        hud.group.textContent = event.entry.group;
-        hud.name.textContent = event.entry.name;
-        hud.name.classList.toggle('is-long', event.entry.name.length > 24);
-        hud.blurb.textContent = event.entry.blurb;
+        if (event.entry.keys.kind === 'seq') {
+          // A combo: its title above, and the abilities to press as the prompt itself.
+          hud.group.textContent = event.entry.name;
+          hud.name.replaceChildren(comboChips(event.entry.keys.codes, 0));
+          hud.name.classList.remove('is-long');
+          hud.blurb.textContent = '';
+        } else {
+          hud.group.textContent = event.entry.group;
+          hud.name.textContent = event.entry.name;
+          hud.name.classList.toggle('is-long', event.entry.name.length > 24);
+          hud.blurb.textContent = event.entry.blurb;
+        }
         // Keep the result of the previous prompt on screen; it fades by itself.
-        if (event.index === 1) answerLine('wait', 'Press the shortcut');
+        if (event.index === 1) answerLine('wait', deck.waiting);
         wrongOnPrompt = false;
         keyboard.hint([]);
         reader.reset();
+        // The demo's player is quick most of the time and now and then waits for the hint.
+        if (bot) bot.dueAt = performance.now() + (Math.random() < 0.25 ? 2_700 : 800 + Math.random() * 700);
         break;
       case 'hint':
         answerLine(wrongOnPrompt ? 'bad' : 'note', wrongOnPrompt ? 'Not that one. Press' : 'Press', capElements(event.entry.keys, 'is-hint'));
         keyboard.hint(capsFor(event.entry.keys).map((cap) => cap.code));
         sound.hint();
+        break;
+      case 'step':
+        if (event.entry.keys.kind !== 'seq') break;
+        hud.name.replaceChildren(comboChips(event.entry.keys.codes, event.done));
+        // With the hint showing, only the keys still to press stay lit.
+        if (round?.current?.hintShown) keyboard.hint(event.entry.keys.codes.slice(event.done));
+        sound.tick();
         break;
       case 'hit':
         hud.score.textContent = String(event.score);
@@ -450,6 +514,8 @@ function handle(events: RoundEvent[]): void {
         hud.streak.textContent = '0';
         renderLives();
         wrongOnPrompt = true;
+        // A wrong key in a combo sends the player back to its first ability.
+        if (event.entry.keys.kind === 'seq') hud.name.replaceChildren(comboChips(event.entry.keys.codes, 0));
         // If the answer is already lit, say so; otherwise the hint event that follows does.
         if (round?.current?.hintShown && event.livesLeft !== 0) {
           answerLine('bad', 'Not that one. Press', capElements(event.entry.keys, 'is-hint'));
@@ -463,7 +529,8 @@ function handle(events: RoundEvent[]): void {
         answerLine('note', 'Skipped:', event.record.entry.name, capElements(event.record.entry.keys, 'is-small'));
         break;
       case 'over':
-        if (round) showResult(round.summary());
+        if (screen === 'demo') showAttract();
+        else if (round) showResult(round.summary());
         return;
     }
   }
@@ -507,7 +574,7 @@ function onKeyDown(event: KeyboardEvent): void {
   if (event.metaKey || event.ctrlKey || event.altKey || event.repeat) return;
   const isModifier = ['Shift', 'Control', 'Alt', 'Meta', 'CapsLock', 'Fn'].includes(event.key);
 
-  if (screen === 'attract') {
+  if (screen === 'attract' || screen === 'demo') {
     if (isModifier || event.key === 'Tab' || /^F\d+$/.test(event.key)) return;
     event.preventDefault();
     showName();
@@ -515,6 +582,7 @@ function onKeyDown(event: KeyboardEvent): void {
   }
 
   if (screen === 'name') {
+    screenSince = now;
     if (event.key === 'Enter') {
       event.preventDefault();
       callsign = callsign.trim() || randomCallsign();
@@ -549,7 +617,7 @@ function onKeyDown(event: KeyboardEvent): void {
 link.listen((message) => {
   if (message.type !== 'changed') return;
   reloadWhenIdle = true;
-  if (screen === 'attract') showAttract();
+  if (screen === 'attract' || screen === 'demo') showAttract();
 });
 
 window.addEventListener('keydown', onKeyDown, { capture: true });
@@ -571,20 +639,46 @@ window.addEventListener('beforeunload', (event) => {
 });
 
 // ---------------------------------------------------------------------------------------------
+// The demo's player. It answers through the same round engine a person does.
+// ---------------------------------------------------------------------------------------------
+
+function botPlays(now: number): void {
+  const current = round?.current;
+  if (!bot || !round || !current || !keyboard || now < bot.dueAt) return;
+  const keys = current.entry.keys;
+  const flash = (codes: string[]) => {
+    const board = keyboard;
+    codes.forEach((code) => board?.press(code, true));
+    window.setTimeout(() => codes.forEach((code) => board?.press(code, false)), 220);
+  };
+  if (keys.kind === 'seq') {
+    const code = keys.codes[current.step] as string;
+    flash([code]);
+    bot.dueAt = now + 260;
+    handle(round.attempt({ kind: 'chord', code, meta: false, ctrl: false, alt: false, shift: false }, now));
+  } else {
+    flash(capsFor(keys).map((cap) => cap.code));
+    bot.dueAt = now + 60_000;
+    handle(round.attempt(keys, now));
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
 // Frame loop
 // ---------------------------------------------------------------------------------------------
 
 function frame(): void {
   const now = performance.now();
-  if (screen === 'play' && round && hud) {
+  if ((screen === 'play' || screen === 'demo') && round && hud) {
     handle(round.tick(now));
-    if (screen === 'play' && hud) {
+    if (screen === 'demo') botPlays(now);
+    if ((screen === 'play' || screen === 'demo') && hud) {
       const left = round.timeLeft(now);
       hud.timeText.textContent = String(Math.ceil(left / 1000));
-      hud.timeFill.style.transform = `scaleX(${left / (settings.seconds * 1000)})`;
-      hud.timeFill.classList.toggle('is-low', left < 10_000);
+      hud.timeFill.style.transform = `scaleX(${left / round.config.durationMs})`;
+      hud.timeFill.classList.toggle('is-low', screen === 'play' && left < 10_000);
       // Four times a second is plenty for a board people glance at.
-      if (now - lastLiveSent > 250) {
+      if (screen === 'play' && now - lastLiveSent > 250) {
         lastLiveSent = now;
         link.send({
           type: 'live',
@@ -600,6 +694,11 @@ function frame(): void {
     }
   } else if (screen === 'result' && now - screenSince > RESULT_IDLE_MS) {
     showAttract();
+  } else if (screen === 'name' && now - screenSince > NAME_IDLE_MS) {
+    // Someone started and walked away.
+    showAttract();
+  } else if (screen === 'attract' && now - screenSince > DEMO_AFTER_MS && document.visibilityState === 'visible') {
+    showPlay(true);
   }
   requestAnimationFrame(frame);
 }

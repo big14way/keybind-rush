@@ -5,21 +5,32 @@ event or ability combos at a fan event, and you leave with a card of your three 
 
 Entry for the Cloud9 x JetBrains "Sky's The Limit" Hackathon 2026, Category 3 (Event Mini Game).
 
-**Status (24 December 2026): work in progress.** One deck (IDE shortcuts) can be played from start to
-finish in a browser. Four pages exist:
+**Play it: https://keybindrush.vercel.app** (the Arena deck: https://keybindrush.vercel.app/?deck=arena).
+Leave the start screen alone for nine seconds and a demo plays.
+
+**Status (24 December 2026): work in progress.** Both decks can be played from start to finish in a
+browser. The game has not been played at a real event, and nobody outside the project has tried it yet.
+
+- **IDE deck**, for a developer event: an action's name appears and you press its real JetBrains
+  shortcut.
+- **Arena deck**, for a fan event: a made-up kit of eight abilities on Q W E R D F 1 Space, and combos of
+  two to four abilities to press in order. The kit is shown on the start screen and during the
+  countdown. Every ability and combo name is our own.
+
+Four pages:
 
 - the game (`index.html`): start screen, callsign, 60-second round, and a result with the three
-  shortcuts to learn, today's best, and up to two QR codes;
+  prompts to learn, today's best, and up to two QR codes;
 - the board (`board.html`) for a second screen: today's scores, who is playing now, how many have
   played. It gets its updates from the game window inside the browser, so it needs no server and no
   network;
-- the staff page (`staff.html`): machine setup, score download as CSV, closing the day's board,
+- the staff page (`staff.html`): deck, machine setup, score download as CSV, closing the day's board,
   deleting scores, and a keyboard check that leaves out any shortcut this machine swallows;
 - the take-home card (`card.html`): opened on a phone from the QR code, it shows the player's three
-  shortcuts for either keymap and stores nothing.
+  prompts and stores nothing.
 
-Not built yet: the Arena deck, the attract-mode demo, and a public deployment (without one the
-take-home QR code has no address to point at). The game has not been played at a real event.
+Not done yet: scanning the QR codes with a real phone, a long unattended run to look for slowdowns, and
+measuring which shortcuts reach the game on Windows.
 
 ## What exists today
 
@@ -27,12 +38,14 @@ take-home QR code has no address to point at). The game has not been played at a
 |---|---|---|
 | IDE deck: 59 macOS and 64 Windows/Linux prompts | `src/decks/ide.generated.ts` | Generated, tested |
 | Deck generator | `tools/` | Reads JetBrains' own keymap files; nothing is typed by hand |
-| Round engine: prompts, hints, lives, streaks, scoring | `src/engine/` | Tested |
+| Arena deck: 8 abilities, 30 combos | `src/decks/arena.ts` | Tested; names are our own |
+| Round engine: prompts, hints, lives, streaks, scoring, key sequences | `src/engine/` | Tested |
 | Play screen with an on-screen keyboard that lights the answer | `src/main.ts`, `src/ui/` | Works; checked by hand in Chromium |
+| Demo on an idle start screen: a bot plays through the same engine | `src/main.ts` | Works; checked by hand in Chromium |
 | Board for a second screen: today's scores, now playing, player counts | `board.html`, `src/board.ts`, `src/live.ts` | Works; checked by hand with two tabs in Chromium |
 | Staff page: setup, CSV download, closing the board, keyboard check | `staff.html`, `src/staff.ts`, `src/settings.ts`, `src/store.ts` | Works; checked by hand in Chromium. The keyboard check was tried with scripted key presses only |
 | QR codes, read back in tests by a separate QR reader | `src/ui/qr.ts`, `tests/qr.test.ts` | Tested; not yet scanned with a phone |
-| Take-home card page and its link format | `card.html`, `src/card.ts`, `src/card-link.ts` | Works locally; needs a public deployment to be reachable from a phone |
+| Take-home card page and its link format | `card.html`, `src/card.ts`, `src/card-link.ts` | Works on the public address; not yet opened from a phone |
 | Key-delivery table for macOS | `data/delivery/macos-chromium.json` | 77 combinations measured |
 
 ## Where the shortcuts come from
@@ -66,13 +79,13 @@ Needs Node 22.18 or newer and pnpm.
 ```sh
 pnpm install
 pnpm dev         # play at the address it prints
-pnpm test        # 98 tests
+pnpm test        # 114 tests
 pnpm deck        # regenerate the deck from the keymap files
 pnpm typecheck
 ```
 
 Settings for a machine are saved on the staff page. The address can override them for one visit:
-`?keymap=mac` or `win`, `?seconds=60`, `?lives=3` (0 turns lives off), `?fkeys=0` to leave out F-key
+`?deck=ide` or `arena`, `?keymap=mac` or `win`, `?seconds=60`, `?lives=3` (0 turns lives off), `?fkeys=0` to leave out F-key
 shortcuts, `?nav=1` if the keyboard has Delete/Home/End keys, `?mute=1`.
 
 ## JetBrains tools used so far
@@ -80,8 +93,8 @@ shortcuts, `?nav=1` if the keyboard has Delete/Home/End keys, `?mute=1`.
 - **WebStorm**: the project is a WebStorm project. `.idea/runConfigurations/` holds shared run
   configurations for the dev server, the build, the deck generator, the type check, all tests, and
   debugging in the browser.
-- **Junie** (JetBrains' coding agent, command line, free Lite plan): given two tasks so far, the score
-  export and the take-home card link. Each prompt, what Junie changed and what was checked afterwards is
+- **Junie** (JetBrains' coding agent, command line, free Lite plan): given three tasks so far: the score
+  export, the take-home card link, and key sequences in the round engine. Each prompt, what Junie changed and what was checked afterwards is
   in `docs/junie-tasks.md`, and each has its own commit. Junie reads its rules from `.junie/AGENTS.md`.
 - The rest of the code so far was written with Claude Code.
 

@@ -2,6 +2,8 @@
 // keeps its setup across restarts and never needs a network.
 
 export interface BoothSettings {
+  /** Which prompts are played: IDE shortcuts for a developer event, Arena combos for a fan event. */
+  deck: 'ide' | 'arena';
   /** Shown on the start screen and the board, for example "Demo Day Lagos". Empty for none. */
   eventName: string;
   seconds: number;
@@ -29,6 +31,7 @@ export interface BoothSettings {
 }
 
 export const DEFAULT_SETTINGS: BoothSettings = {
+  deck: 'ide',
   eventName: '',
   seconds: 60,
   lives: 3,
@@ -72,6 +75,7 @@ export function cleanSettings(input: unknown): BoothSettings {
   const d = DEFAULT_SETTINGS;
   const flag = (value: unknown, fallback: boolean) => (typeof value === 'boolean' ? value : fallback);
   return {
+    deck: raw.deck === 'arena' ? 'arena' : 'ide',
     eventName: text(raw.eventName, LIMITS.eventName, d.eventName),
     seconds: clamp(raw.seconds, LIMITS.seconds, d.seconds),
     lives: clamp(raw.lives, LIMITS.lives, d.lives),
@@ -113,10 +117,11 @@ export interface SessionSettings extends BoothSettings {
 
 /**
  * The address can override stored settings for one visit, without saving anything:
- *   ?keymap=mac|win  ?seconds=60  ?lives=3  ?fkeys=0  ?nav=1  ?fn=0  ?mute=1  ?seed=123
+ *   ?deck=ide|arena  ?keymap=mac|win  ?seconds=60  ?lives=3  ?fkeys=0  ?nav=1  ?fn=0  ?mute=1  ?seed=123
  */
 export function withQuery(settings: BoothSettings, query: URLSearchParams): SessionSettings {
   const next: Record<string, unknown> = { ...settings };
+  if (query.has('deck')) next.deck = query.get('deck');
   if (query.has('keymap')) next.keymap = query.get('keymap');
   if (query.has('seconds')) next.seconds = query.get('seconds');
   if (query.has('lives')) next.lives = query.get('lives');

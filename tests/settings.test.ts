@@ -59,6 +59,12 @@ describe('booth settings', () => {
     expect(cardPageUrl('not an address', 'http://localhost:5173/')).toBe('');
   });
 
+  it('knows two decks and falls back to the IDE deck', () => {
+    expect(cleanSettings({ deck: 'arena' }).deck).toBe('arena');
+    expect(cleanSettings({ deck: 'chess' }).deck).toBe('ide');
+    expect(withQuery(DEFAULT_SETTINGS, new URLSearchParams('deck=arena')).deck).toBe('arena');
+  });
+
   it('lets the address override stored settings for one visit', () => {
     const stored = { ...DEFAULT_SETTINGS, seconds: 90, mute: false };
     const session = withQuery(stored, new URLSearchParams('seconds=20&mute=1&keymap=win&fkeys=0&nav=1&seed=7'));

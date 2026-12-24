@@ -109,6 +109,13 @@ describe('closing the day\'s board', () => {
     expect(dayBoard(later, noon + 120_000, locks).rows[0]?.id).toBe('late');
   });
 
+  it('can show one deck only', () => {
+    const mixed = [...rows, { ...row('arena-run', 700, noon - 30_000), deck: 'arena' }];
+    expect(dayBoard(mixed, noon, {}, 'arena').rows.map((r) => r.id)).toEqual(['arena-run']);
+    expect(dayBoard(mixed, noon, {}, 'ide')).toMatchObject({ played: 2 });
+    expect(dayBoard(mixed, noon, {}).played).toBe(3);
+  });
+
   it('closes only the day it was closed on', () => {
     const storage = memoryStorage();
     setLock(yesterday, true, storage);

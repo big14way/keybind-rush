@@ -1,7 +1,7 @@
 // The staff page: set up a machine, close the day's board, take the scores home, and check
 // which shortcuts actually reach the game on this keyboard and browser.
 
-import { IDE_DECK } from './decks/ide.generated.ts';
+import { DECKS } from './decks/index.ts';
 import { attemptMatches, InputReader } from './engine/input.ts';
 import type { DeckEntry, Platform } from './engine/types.ts';
 import { openLiveLink } from './live.ts';
@@ -74,6 +74,10 @@ function twice(text: string, onConfirm: () => void): HTMLButtonElement {
 // Sections --------------------------------------------------------------------------------------
 
 function setupSection(): HTMLElement {
+  const deck = select(settings.deck, [
+    ['ide', DECKS.ide.title],
+    ['arena', DECKS.arena.title],
+  ]);
   const eventName = input('text', settings.eventName, { maxlength: String(LIMITS.eventName), placeholder: 'Shown on the start screen and the board' });
   const seconds = input('number', String(settings.seconds), { min: String(LIMITS.seconds[0]), max: String(LIMITS.seconds[1]) });
   const lives = input('number', String(settings.lives), { min: String(LIMITS.lives[0]), max: String(LIMITS.lives[1]) });
@@ -108,6 +112,7 @@ function setupSection(): HTMLElement {
     const typedUrl = signupUrl.value.trim();
     settings = saveSettings({
       ...settings,
+      deck: deck.value as BoothSettings['deck'],
       eventName: eventName.value,
       seconds: Number(seconds.value),
       lives: Number(lives.value),
@@ -134,6 +139,7 @@ function setupSection(): HTMLElement {
     el(
       'div',
       { class: 's-grid' },
+      field('Deck', 'Each deck has its own board.', deck),
       field('Event name', 'Optional.', eventName),
       field('Round length, seconds', `${LIMITS.seconds[0]} to ${LIMITS.seconds[1]}.`, seconds),
       field('Lives', '0 turns lives off: a wrong press then only shows the answer.', lives),
@@ -159,7 +165,7 @@ function setupSection(): HTMLElement {
 function scoresSection(): HTMLElement {
   const now = Date.now();
   const all = loadScores();
-  const board = dayBoard(all, now, loadLocks());
+  const board = dayBoard(all, now, loadLocks(), settings.deck);
   const time = (at: number) => new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
   const download = button('Download all scores (CSV)', 'plain', () => {
@@ -200,7 +206,7 @@ function scoresSection(): HTMLElement {
     el(
       'p',
       { class: 's-facts' },
-      `${board.played} played today · ${all.length} in all · `,
+      `${board.played} played today on this deck · ${all.length} stored in all, every deck · `,
       leader ? `today's best: ${leader.name}, ${leader.score}` : 'no score yet today',
       board.closedAt === null ? '' : ` · board closed at ${time(board.closedAt)}`,
     ),
@@ -222,7 +228,7 @@ interface KeyCheck {
 function entriesToCheck(): DeckEntry[] {
   const platform = platformOf(settings);
   // Everything a browser tab can get on this keymap; the keyboard switches above still apply.
-  return playable(IDE_DECK[platform], 'tab', {
+  return playable(DECKS[settings.deck].entries[platform], 'tab', {
     functionKeys: settings.functionKeys,
     navigationKeys: settings.navigationKeys ?? platform === 'win',
   });
@@ -231,7 +237,7 @@ function entriesToCheck(): DeckEntry[] {
 function caps(entry: DeckEntry): HTMLElement {
   const row = el('span', { class: 'caps' });
   keycaps(entry.keys, platformOf(settings)).forEach((cap, index) => {
-    if (index > 0) row.append(el('span', { class: 'caps-join' }, entry.keys.kind === 'double' ? 'then' : '+'));
+    if (index > 0) row.append(el('span', { class: 'caps-join' }, entry.keys.kind === 'chord' ? '+' : 'then'));
     row.append(el('kbd', { class: 'cap' }, cap.label, cap.name ? el('small', {}, cap.name) : null));
   });
   return row;
@@ -253,7 +259,16 @@ function finishCheck(): void {
 
 function checkSection(): HTMLElement {
   const total = entriesToCheck().length;
-  const names = new Map(IDE_DECK[platformOf(settings)].map((entry) => [entry.id, entry.name]));
+  const names = new Map(DECKS.ide.entries[platformOf(settings)].map((entry) => [entry.id, entry.name]));
+
+  if (!check && settings.deck !== 'ide') {
+    return el(
+      'section',
+      { class: 's-card' },
+      el('h2', {}, 'Keyboard check'),
+      el('p', { class: 's-facts' }, 'Not needed for this deck: it uses single keys, which no browser or system keeps for itself.'),
+    );
+  }
 
   if (!check) {
     const start = button('Start the keyboard check', 'main', () => {

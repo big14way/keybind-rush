@@ -671,6 +671,126 @@ a.ghost {
   font-size: calc(var(--u) * 1.9);
 }
 
+.demo-tag {
+  margin-left: auto;
+  align-self: center;
+  font-family: var(--mono);
+  font-size: calc(var(--u) * 2);
+  color: var(--ink);
+  background: var(--hint);
+  border-radius: 999px;
+  padding: calc(var(--u) * 0.6) calc(var(--u) * 2);
+  font-weight: 700;
+  animation: breathe 1.6s ease-in-out infinite;
+}
+
+/* A deck's kit: the abilities and their keys, on the start screen and during the countdown. */
+
+.kit {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: calc(var(--u) * 1.2);
+  text-align: left;
+}
+
+.kit-item {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 1.2);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: calc(var(--u) * 1.2);
+  padding: calc(var(--u) * 0.9) calc(var(--u) * 1.2);
+  min-width: 0;
+}
+
+.kit-item .cap {
+  min-width: calc(var(--u) * 4.4);
+  height: calc(var(--u) * 4.4);
+  font-size: calc(var(--u) * 1.8);
+  flex: none;
+}
+
+.kit-name {
+  display: flex;
+  flex-direction: column;
+  font-weight: 700;
+  font-size: calc(var(--u) * 1.8);
+  line-height: 1.2;
+  min-width: 0;
+}
+
+.kit-name small {
+  font-weight: 400;
+  font-size: calc(var(--u) * 1.3);
+  color: var(--muted);
+}
+
+/* On the start screen the kit shares the column with the headline, so it is tighter. */
+
+.hero.has-kit {
+  gap: calc(var(--u) * 1.6);
+}
+
+#app[data-screen='attract'] .kit-item {
+  padding: calc(var(--u) * 0.6) calc(var(--u) * 0.9);
+  gap: calc(var(--u) * 0.9);
+}
+
+#app[data-screen='attract'] .kit-item .cap {
+  min-width: calc(var(--u) * 3.8);
+  height: calc(var(--u) * 3.8);
+  padding: 0 calc(var(--u) * 0.6);
+  font-size: calc(var(--u) * 1.5);
+}
+
+#app[data-screen='attract'] .kit-name {
+  font-size: calc(var(--u) * 1.6);
+  white-space: nowrap;
+}
+
+#app[data-screen='attract'] .kit-name small {
+  display: none;
+}
+
+#app[data-screen='countdown'] .kit {
+  width: min(100%, calc(var(--u) * 92));
+}
+
+.count.is-small {
+  font-size: calc(var(--u) * 12);
+}
+
+/* A combo prompt: ability names in order, greying out as they are pressed. */
+
+.chips {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: calc(var(--u) * 1.2);
+  font-size: calc(var(--u) * 3.2);
+  white-space: nowrap;
+}
+
+.chip {
+  padding: calc(var(--u) * 0.6) calc(var(--u) * 1.6);
+  border-radius: calc(var(--u) * 1.2);
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+}
+
+.chip.is-done {
+  color: var(--good);
+  border-color: var(--good);
+  opacity: 0.55;
+}
+
+.chip-arrow {
+  color: var(--muted);
+  font-weight: 400;
+}
+
 /* QR codes on the result screen. White with its own margin, so phones read it on a dark page. */
 
 .codes {

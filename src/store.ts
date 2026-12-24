@@ -133,8 +133,9 @@ export interface DayBoard {
   closedAt: number | null;
 }
 
-export function dayBoard(rows: readonly ScoreRow[], now: number, locks: Locks): DayBoard {
-  const todays = today(rows, now);
+/** With `deck`, only that deck's runs: scores from different decks are not comparable. */
+export function dayBoard(rows: readonly ScoreRow[], now: number, locks: Locks, deck?: string): DayBoard {
+  const todays = today(rows, now).filter((row) => deck === undefined || row.deck === deck);
   const closedAt = locks[dayOf(now)] ?? null;
   return {
     rows: ranked(closedAt === null ? todays : todays.filter((row) => row.at <= closedAt)),
