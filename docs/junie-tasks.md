@@ -172,3 +172,37 @@ Prompt:
 > Tests: one test per row above checking the exact lines (text, mark, breakpoint, caret), popup, status and sidebar; baseFrame(); an unknown effect; that results are independent copies; that exactly one line has the caret in every effect except 'multi-caret' (two); and that every effect name used in src/decks/ide.generated.ts (read the `effect` values from IDE_DECK.mac and IDE_DECK.win) gives a frame that differs from baseFrame().
 >
 > Follow .junie/AGENTS.md. Do not change any other file. Finish only when 'pnpm test' and 'pnpm typecheck' both pass (if typecheck fails only in a file you did not touch, say so and stop). Do not commit.
+
+## 6. Tests for the platform module (24 December 2026)
+
+- Session: `session-261224-114434-vtzn`, model `junie-lite/gpt-6-luna` (free Junie Lite plan), 28 model calls.
+- File it created: `tests/platform.test.ts` (18 tests). Nothing else; it was told to change no production code and to report a bug instead of fixing one. It reported none.
+- Checked afterwards: read every test; `pnpm test` (168 tests) and `pnpm typecheck` pass. Committed unchanged.
+
+Prompt:
+
+> src/platform.ts has no tests. Create tests/platform.test.ts that covers its three exported functions. Do not change src/platform.ts or any other file: if a test shows a real bug, leave the failing expectation out, and describe the bug in your final message instead of fixing it.
+>
+> Read src/platform.ts and src/engine/types.ts first. Cover:
+>
+> detectPlatform(userAgent, platformHint)
+> - real-looking user agent strings for macOS Chrome, an iPhone, an iPad, Windows Chrome, Linux Firefox and Android Chrome: the first three give 'mac', the others 'win';
+> - the hint alone decides when the user agent says nothing ('MacIntel' gives 'mac', 'Win32' gives 'win');
+> - an empty user agent and no hint gives 'win'.
+>
+> playable(entries, reach, keyboard)
+> Build small DeckEntry fixtures by hand with a helper (a chord on KeyL; a chord on F6; a chord on Delete; a double tap of Shift; a sequence; an entry whose reach is 'app'; an entry whose main key is KeyD but whose `also` list holds a Delete chord; a double-tap entry whose `also` list holds a Home chord).
+> - with reach 'tab' the 'app' entry is left out; with reach 'app' it is kept;
+> - functionKeys false leaves out the F6 entry and nothing else; true keeps it;
+> - navigationKeys false leaves out the Delete entry; true keeps it;
+> - an alternative binding on Delete does NOT remove an entry whose main key is an ordinary chord;
+> - an entry whose main binding is not a chord is removed when one of its alternatives needs a navigation key and navigationKeys is false (this is what the code does today: assert it, and say in a comment that it mirrors current behaviour);
+> - order is kept and the input array is not changed;
+> - with the real deck (IDE_DECK from src/decks/ide.generated.ts, both 'mac' and 'win'): everything allowed gives the whole list; reach 'tab' gives fewer entries than reach 'app'; no entry returned for functionKeys false has a main chord on F1 to F12.
+>
+> keyboardLock(nav)
+> - an object with no `keyboard` gives null; `keyboard` without `lock` gives null; `lock` that is not a function gives null;
+> - with a `lock` function it returns a function, and calling that calls `lock` exactly once, on the keyboard object (check `this`), with no arguments, and returns its promise.
+> Pass fake objects as the argument; do not touch the real `navigator`.
+>
+> Follow .junie/AGENTS.md. Finish only when 'pnpm test' and 'pnpm typecheck' both pass (if typecheck fails only in a file you did not touch, say so and stop). Do not commit.
