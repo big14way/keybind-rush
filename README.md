@@ -39,8 +39,8 @@ Four pages:
 them: after that the game, the board and the staff page load and run with the cable out, and scores
 stay on the machine. On a phone the game can be added to the home screen and opens like an app.
 
-Not done yet: scanning the QR codes with a real phone, an unattended run over real hours, and measuring
-which shortcuts reach the game on Windows.
+Not done yet: an unattended run over real hours, and measuring which shortcuts reach the game on
+Windows.
 
 ## What exists today
 
@@ -60,8 +60,8 @@ which shortcuts reach the game on Windows.
 | Touch mode for phones and tablets | `src/main.ts`, `src/choices.ts` | Works in a phone-sized frame in Chromium with scripted taps, and on one real phone (an iPhone 17, played by the builder on 24 December 2026) |
 | Board for a second screen: today's scores, now playing, player counts | `board.html`, `src/board.ts`, `src/live.ts` | Works; checked by hand with two tabs in Chromium |
 | Staff page: setup, CSV download, closing the board, keyboard check | `staff.html`, `src/staff.ts`, `src/settings.ts`, `src/store.ts` | Works; checked by hand in Chromium. The keyboard check was tried with scripted key presses only |
-| QR codes, read back in tests by a separate QR reader | `src/ui/qr.ts`, `tests/qr.test.ts` | Tested; not yet scanned with a phone |
-| Take-home card page and its link format | `card.html`, `src/card.ts`, `src/card-link.ts` | Works on the public address; not yet opened from a phone |
+| QR codes, read back in tests by a separate QR reader | `src/ui/qr.ts`, `tests/qr.test.ts` | Tested; scanned off a laptop screen with an iPhone camera on 24 December 2026 |
+| Take-home card page and its link format | `card.html`, `src/card.ts`, `src/card-link.ts` | Works on the public address; opened on an iPhone from the QR code on 24 December 2026 |
 | Soak test: 1,000 rounds per deck by a bot, 0 errors, element count flat (never above 109), memory estimate not growing | `/?soak=1000`, `data/soak/` | Run on 24 December 2026 on macOS; a fast clock, not real hours |
 | Works offline after one visit; installable | `src/offline-worker.js`, `vite.config.ts`, `public/` | Checked on 24 December 2026 in Chromium: opened one page from a local server, stopped the server, then loaded and used all four pages |
 | Fullscreen asks for Keyboard Lock, so a stray "close tab" reaches the game instead of closing it | `src/main.ts`, `src/platform.ts` | Written and unit-tested against a stand-in; **not tried in a browser that has Keyboard Lock** (Chrome, Edge). The test machine's browser has none, and there the game asks before closing during a round |
