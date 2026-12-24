@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { promptOrder, Round, type RoundEvent, speedPoints, streakFactor } from '../src/engine/round.ts';
 import { createRng } from '../src/engine/rng.ts';
-import type { Chord, DeckEntry, Tier } from '../src/engine/types.ts';
+import type { Chord, DeckEntry, Sequence, Tier } from '../src/engine/types.ts';
 
 const chord = (code: string, mods = ''): Chord => ({
   kind: 'chord', code,
@@ -9,6 +9,11 @@ const chord = (code: string, mods = ''): Chord => ({
 });
 const entry = (id: string, tier: Tier, code: string): DeckEntry => ({
   id, name: id, blurb: '', group: 'Test', tier, effect: 'popup', keys: chord(code, 'meta'), also: [], reach: 'tab',
+});
+const sequence = (codes: string[]): Sequence => ({ kind: 'seq', codes });
+const sequenceEntry = (codes: string[]): DeckEntry => ({
+  id: 'sequence', name: 'sequence', blurb: '', group: 'Test', tier: 1, effect: 'popup',
+  keys: sequence(codes), also: [chord('KeyZ', 'meta')], reach: 'tab',
 });
 const deck: DeckEntry[] = [
   entry('a', 1, 'KeyA'), entry('b', 1, 'KeyB'), entry('c', 1, 'KeyC'),
@@ -19,6 +24,12 @@ const types = (events: RoundEvent[]) => events.map((e) => e.type);
 
 function started(config = {}) {
   const round = new Round(deck, { seed: 7, ...config });
+  const first = round.start(0);
+  return { round, first };
+}
+
+function startedSequence(codes: string[], config = {}) {
+  const round = new Round([sequenceEntry(codes)], { seed: 7, ...config });
   const first = round.start(0);
   return { round, first };
 }
@@ -62,6 +73,85 @@ describe('Round', () => {
     expect(hit.record.ms).toBe(500);
     expect(hit.record.points).toBe(100);
     expect(round.score).toBe(100);
+    expect(round.current?.step).toBe(0);
+  });
+
+  it('advances a two-key sequence without scoring, then scores only its final press', () => {
+    const { round } = startedSequence(['KeyQ', 'KeyE'], { hintAfterMs: 5000, lockMs: 0 });
+    expect(round.current?.step).toBe(0);
+    const first = round.attempt(chord('KeyQ'), 250);
+    expect(types(first)).toEqual(['step']);
+    expect(first[0]).toEqual({ type: 'step', entry: round.current!.entry, done: 1, of: 2 });
+    expect(round.current?.step).toBe(1);
+    expect(round.score).toBe(0);
+    expect(round.lives).toBe(3);
+
+    const second = round.attempt(chord('KeyE'), 250);
+    expect(types(second)).toEqual(['hit', 'prompt']);
+    const hit = second[0] as Extract<RoundEvent, { type: 'hit' }>;
+    expect(hit.record.ms).toBe(250);
+    expect(hit.record.points).toBe(100);
+    expect(round.current?.step).toBe(0);
+
+    round.attempt(chord('KeyQ'), 500);
+    const nextHit = round.attempt(chord('KeyE'), 500)[0] as Extract<RoundEvent, { type: 'hit' }>;
+    expect(nextHit.streak).toBe(2);
+    expect(nextHit.record.points).toBe(110);
+  });
+
+  it('completes a four-key sequence and grants 250 ms for each extra key', () => {
+    const { round } = startedSequence(['KeyQ', 'KeyW', 'KeyE', 'KeyR'], { hintAfterMs: 5000 });
+    expect(types(round.attempt(chord('KeyQ'), 300))).toEqual(['step']);
+    expect(types(round.attempt(chord('KeyW'), 600))).toEqual(['step']);
+    expect(types(round.attempt(chord('KeyE'), 900))).toEqual(['step']);
+    const events = round.attempt(chord('KeyR'), 1200);
+    expect(types(events)).toEqual(['hit', 'prompt']);
+    const hit = events[0] as Extract<RoundEvent, { type: 'hit' }>;
+    expect(hit.record.ms).toBe(1200);
+    expect(hit.record.points).toBe(100);
+  });
+
+  it('charges a life and resets a partial sequence on a wrong press, ignoring alternatives', () => {
+    const { round } = startedSequence(['KeyQ', 'KeyE', 'KeyR']);
+    expect(types(round.attempt(chord('KeyQ'), 100))).toEqual(['step']);
+    expect(types(round.attempt(WRONG, 200))).toEqual(['wrong', 'hint']);
+    expect(round.lives).toBe(2);
+    expect(round.current?.hintShown).toBe(true);
+    expect(round.current?.step).toBe(0);
+
+    expect(types(round.attempt(chord('KeyE'), 300))).toEqual(['wrong']);
+    expect(round.current?.step).toBe(0);
+    expect(types(round.attempt(chord('KeyQ'), 400))).toEqual(['step']);
+    expect(types(round.attempt(chord('KeyE'), 500))).toEqual(['step']);
+    expect(types(round.attempt(chord('KeyR'), 600))).toEqual(['hit', 'prompt']);
+  });
+
+  it('does not accept a sequence key when Shift is held', () => {
+    const { round } = startedSequence(['KeyQ', 'KeyE']);
+    expect(types(round.attempt(chord('KeyQ', 'shift'), 100))).toEqual(['wrong', 'hint']);
+    expect(round.current?.step).toBe(0);
+    expect(round.lives).toBe(2);
+    expect(types(round.attempt(chord('KeyQ'), 200))).toEqual(['step']);
+  });
+
+  it('marks a completed sequence hinted when the hint time has passed', () => {
+    const { round } = startedSequence(['KeyQ', 'KeyE'], { hintAfterMs: 500 });
+    expect(types(round.attempt(chord('KeyQ'), 300))).toEqual(['step']);
+    const events = round.attempt(chord('KeyE'), 500);
+    expect(types(events)).toEqual(['hint', 'hit', 'prompt']);
+    const hit = events[1] as Extract<RoundEvent, { type: 'hit' }>;
+    expect(hit.record.outcome).toBe('hinted');
+    expect(hit.record.ms).toBe(500);
+    expect(hit.record.points).toBe(20);
+  });
+
+  it('resets a half-pressed sequence when the prompt is skipped', () => {
+    const { round } = startedSequence(['KeyQ', 'KeyE'], { hintAfterMs: 300, skipAfterMs: 1000 });
+    expect(types(round.attempt(chord('KeyQ'), 200))).toEqual(['step']);
+    expect(types(round.tick(1000))).toEqual(['hint', 'skip', 'prompt']);
+    expect(round.current?.step).toBe(0);
+    expect(round.current?.hintShown).toBe(false);
+    expect(round.summary().skipped).toBe(1);
   });
 
   it('shows the hint after two seconds and pays a hinted hit 20 points times the tier', () => {

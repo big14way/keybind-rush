@@ -1,4 +1,4 @@
-import type { Binding, Chord, DoubleTap } from './types.ts';
+import type { Binding, Chord, DoubleTap, Sequence } from './types.ts';
 
 /** The parts of a keydown event the game looks at. */
 export interface KeyPress {
@@ -78,6 +78,14 @@ export class InputReader {
 }
 
 export function sameBinding(a: Binding, b: Binding): boolean {
+  if (a.kind === 'seq' || b.kind === 'seq') {
+    return (
+      a.kind === 'seq' &&
+      b.kind === 'seq' &&
+      a.codes.length === b.codes.length &&
+      a.codes.every((code, index) => code === b.codes[index])
+    );
+  }
   if (a.kind === 'double' || b.kind === 'double') {
     return a.kind === 'double' && b.kind === 'double' && a.key === b.key;
   }
@@ -86,7 +94,19 @@ export function sameBinding(a: Binding, b: Binding): boolean {
   );
 }
 
+export function sequenceStepMatches(attempt: Attempt, sequence: Sequence, step: number): boolean {
+  return (
+    attempt.kind === 'chord' &&
+    !attempt.meta &&
+    !attempt.ctrl &&
+    !attempt.alt &&
+    !attempt.shift &&
+    attempt.code === sequence.codes[step]
+  );
+}
+
 /** True if the attempt is the entry's main binding or one of its alternatives. */
 export function attemptMatches(attempt: Attempt, entry: { keys: Binding; also: Binding[] }): boolean {
+  if (entry.keys.kind === 'seq') return false;
   return sameBinding(attempt, entry.keys) || entry.also.some((binding) => sameBinding(attempt, binding));
 }

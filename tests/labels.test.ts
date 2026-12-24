@@ -28,6 +28,14 @@ describe('labels', () => {
     expect(keycaps({ kind: 'double', key: 'Shift' }, 'win').map((c) => c.label)).toEqual(['Shift', 'Shift']);
   });
 
+  it('writes sequence keycaps in order and joins their labels with then', () => {
+    const sequence = { kind: 'seq' as const, codes: ['KeyQ', 'Digit1', 'Space'] };
+    expect(keycaps(sequence, 'mac').map((cap) => [cap.code, cap.label])).toEqual([
+      ['KeyQ', 'Q'], ['Digit1', '1'], ['Space', 'Space'],
+    ]);
+    expect(bindingText(sequence, 'win')).toBe('Q then 1 then Space');
+  });
+
   it('ties each keycap to a key on the keyboard', () => {
     expect(keycaps(chord('ArrowUp', 'alt'), 'mac').map((c) => c.code)).toEqual(['AltLeft', 'ArrowUp']);
     expect(keyLabel('Digit1', 'win')).toBe('1');

@@ -45,3 +45,39 @@ Prompt:
 > Tests must cover: a round trip for mac and for win; ids containing '.' and '$'; a name with a space, a dot and a non-ASCII letter; an empty name; one, two and three ids; a fourth id given to encodeCard being dropped; a leading '#'; and every invalid case listed above returning null.
 >
 > Follow .junie/AGENTS.md. Do not change any other file. Finish only when 'pnpm test' and 'pnpm typecheck' both pass. Do not commit.
+
+## 3. Key sequences in the round engine (24 December 2026)
+
+- Session: `session-261224-105255-6eut`, model `junie-lite/gpt-6-luna` (free Junie Lite plan), 61 model calls.
+- Files it changed: `src/engine/types.ts`, `src/engine/input.ts`, `src/engine/round.ts`, `src/ui/labels.ts`, and
+  the three test files named in the prompt. Nothing else.
+- It reported one thing it could not finish: the type check failed in `src/card.ts`, a file the prompt told it not
+  to touch. That error came from an unfinished edit of ours in that file, made while Junie was working; we fixed it.
+- Checked afterwards: read the diff line by line; `pnpm test` and `pnpm typecheck` pass. Committed unchanged.
+
+Prompt:
+
+> Add key sequences to the round engine, for a second deck whose prompts are 2 to 4 plain keys pressed one after another (for example Q, then E).
+>
+> 1. src/engine/types.ts: add
+>    /** Plain keys pressed one after another, with no modifiers held. */
+>    export interface Sequence { kind: 'seq'; codes: string[] }
+>    and make Binding = Chord | DoubleTap | Sequence. codes are KeyboardEvent.code values such as 'KeyQ', 'Digit1', 'Space'.
+>
+> 2. src/engine/input.ts: sameBinding must compare two sequences (same codes in the same order). attemptMatches must return false for a sequence binding (a single press never completes a sequence). Add
+>    export function sequenceStepMatches(attempt: Attempt, sequence: Sequence, step: number): boolean
+>    which is true only when the attempt is a chord with no modifier held (meta, ctrl, alt, shift all false) and its code equals sequence.codes[step].
+>
+> 3. src/engine/round.ts, class Round. When the current entry's keys is a sequence, attempt() works like this (entry.also is ignored for such entries):
+>    - The round keeps a step counter for the current prompt, starting at 0 and reset to 0 by every new prompt.
+>    - A press that matches the current step and is not the last key: step goes up by one and the only new event is { type: 'step'; entry: DeckEntry; done: number; of: number } (done is the number of keys pressed so far, of is the sequence length). No points, no input lock, streak and lives unchanged.
+>    - A press that matches the last key: a hit, exactly like a hit on a chord prompt today (record, streak, input lock, next prompt), with two differences: ms is still measured from the prompt appearing to this last press, but the time passed to speedPoints is Math.max(0, ms - 250 * (codes.length - 1)), so longer sequences are not punished for needing more presses; the record's ms stays the real time.
+>    - Any other press: wrong, exactly like a wrong press today (life lost, streak reset, hint shown), and step goes back to 0.
+>    - Add 'step' to the RoundEvent union, and add step: number to the object returned by the `current` getter (0 for entries that are not sequences).
+>    Entries whose keys is a chord or a double tap must behave exactly as before.
+>
+> 4. src/ui/labels.ts: keycaps() returns one keycap per code for a sequence, in order, using the same key labels a chord's main key gets; bindingText() joins them with ' then '. Fix anything else that no longer type-checks, with the smallest change that keeps its behaviour.
+>
+> 5. Tests: add cases to tests/input.test.ts, tests/round.test.ts and tests/labels.test.ts covering every rule above, including: a 2-key and a 4-key sequence completed; the step event's done/of values; a wrong press in the middle costing a life, showing the hint and resetting the step so the whole sequence must be pressed again; a press with Shift held not matching; the 250 ms allowance per extra key in the points; the hint after hintAfterMs making a completed sequence 'hinted'; a skip after skipAfterMs with a half-pressed sequence; and that existing chord behaviour is unchanged. Keep every existing test.
+>
+> Follow .junie/AGENTS.md: the engine holds no timers and reads no clock. Do not touch src/decks/, vendor/, src/main.ts, src/staff.ts, src/board.ts or src/card.ts. Finish only when 'pnpm test' and 'pnpm typecheck' both pass. Do not commit.

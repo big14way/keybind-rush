@@ -82,6 +82,9 @@ export function keycaps(binding: Binding, platform: Platform): Keycap[] {
       binding.key === 'Shift' ? MODIFIERS[platform].shift : MODIFIERS[platform].ctrl;
     return [cap, cap];
   }
+  if (binding.kind === 'seq') {
+    return binding.codes.map((code) => ({ label: keyLabel(code, platform), code }));
+  }
   const caps = MODIFIER_ORDER[platform].filter((m) => binding[m]).map((m) => MODIFIERS[platform][m]);
   caps.push({ label: keyLabel(binding.code, platform), code: binding.code });
   return caps;
@@ -91,5 +94,6 @@ export function keycaps(binding: Binding, platform: Platform): Keycap[] {
 export function bindingText(binding: Binding, platform: Platform): string {
   const caps = keycaps(binding, platform);
   if (binding.kind === 'double') return `${caps[0]?.name ?? caps[0]?.label} twice`;
+  if (binding.kind === 'seq') return caps.map((cap) => cap.label).join(' then ');
   return caps.map((cap) => cap.label).join(platform === 'mac' ? ' ' : ' + ');
 }

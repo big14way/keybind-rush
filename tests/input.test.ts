@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { attemptMatches, InputReader, isModifierCode, type KeyPress, sameBinding } from '../src/engine/input.ts';
-import type { Chord } from '../src/engine/types.ts';
+import {
+  attemptMatches,
+  InputReader,
+  isModifierCode,
+  type KeyPress,
+  sameBinding,
+  sequenceStepMatches,
+} from '../src/engine/input.ts';
+import type { Chord, Sequence } from '../src/engine/types.ts';
 
 const press = (code: string, mods = '', extra: Partial<KeyPress> = {}): KeyPress => ({
   code,
@@ -80,6 +87,26 @@ describe('matching', () => {
     expect(sameBinding({ kind: 'double', key: 'Shift' }, { kind: 'double', key: 'Shift' })).toBe(true);
     expect(sameBinding({ kind: 'double', key: 'Shift' }, { kind: 'double', key: 'Control' })).toBe(false);
     expect(sameBinding({ kind: 'double', key: 'Shift' }, chord('ShiftLeft', 'shift'))).toBe(false);
+  });
+
+  it('compares sequence codes in order and never matches them as a single attempt', () => {
+    const sequence: Sequence = { kind: 'seq', codes: ['KeyQ', 'KeyE'] };
+    expect(sameBinding(sequence, { kind: 'seq', codes: ['KeyQ', 'KeyE'] })).toBe(true);
+    expect(sameBinding(sequence, { kind: 'seq', codes: ['KeyE', 'KeyQ'] })).toBe(false);
+    expect(sameBinding(sequence, { kind: 'seq', codes: ['KeyQ', 'KeyE', 'KeyR'] })).toBe(false);
+    expect(attemptMatches(chord('KeyQ'), { keys: sequence, also: [chord('KeyQ')] })).toBe(false);
+  });
+
+  it('matches a sequence step only for the exact unmodified key', () => {
+    const sequence: Sequence = { kind: 'seq', codes: ['KeyQ', 'KeyE'] };
+    expect(sequenceStepMatches(chord('KeyQ'), sequence, 0)).toBe(true);
+    expect(sequenceStepMatches(chord('KeyE'), sequence, 0)).toBe(false);
+    expect(sequenceStepMatches(chord('KeyQ', 'shift'), sequence, 0)).toBe(false);
+    expect(sequenceStepMatches(chord('KeyQ', 'meta'), sequence, 0)).toBe(false);
+    expect(sequenceStepMatches(chord('KeyQ', 'ctrl'), sequence, 0)).toBe(false);
+    expect(sequenceStepMatches(chord('KeyQ', 'alt'), sequence, 0)).toBe(false);
+    expect(sequenceStepMatches({ kind: 'double', key: 'Shift' }, sequence, 0)).toBe(false);
+    expect(sequenceStepMatches(chord('KeyQ'), sequence, 2)).toBe(false);
   });
 
   it('accepts an alternative binding', () => {

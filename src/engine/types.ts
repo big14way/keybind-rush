@@ -17,7 +17,13 @@ export interface DoubleTap {
   key: 'Shift' | 'Control';
 }
 
-export type Binding = Chord | DoubleTap;
+/** Plain keys pressed one after another, with no modifiers held. */
+export interface Sequence {
+  kind: 'seq';
+  codes: string[];
+}
+
+export type Binding = Chord | DoubleTap | Sequence;
 
 export type Tier = 1 | 2 | 3;
 

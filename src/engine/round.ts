@@ -1,4 +1,4 @@
-import { type Attempt, attemptMatches } from './input.ts';
+import { type Attempt, attemptMatches, sequenceStepMatches } from './input.ts';
 import { createRng, shuffle } from './rng.ts';
 import type { DeckEntry, Tier } from './types.ts';
 
@@ -38,6 +38,7 @@ export interface PromptRecord {
 export type RoundEvent =
   | { type: 'prompt'; entry: DeckEntry; index: number }
   | { type: 'hint'; entry: DeckEntry }
+  | { type: 'step'; entry: DeckEntry; done: number; of: number }
   | { type: 'hit'; record: PromptRecord; streak: number; score: number }
   | { type: 'wrong'; entry: DeckEntry; livesLeft: number }
   | { type: 'skip'; record: PromptRecord }
@@ -97,6 +98,7 @@ export class Round {
   private lockedUntil = 0;
   private hintShown = false;
   private wrongOnPrompt = 0;
+  private sequenceStep = 0;
   private currentEntry: DeckEntry | null = null;
   private promptIndex = 0;
   private streak = 0;
@@ -127,9 +129,14 @@ export class Round {
     return this.livesLeft;
   }
 
-  get current(): { entry: DeckEntry; hintShown: boolean; shownAt: number } | null {
+  get current(): { entry: DeckEntry; hintShown: boolean; shownAt: number; step: number } | null {
     return this.currentEntry
-      ? { entry: this.currentEntry, hintShown: this.hintShown, shownAt: this.shownAt }
+      ? {
+          entry: this.currentEntry,
+          hintShown: this.hintShown,
+          shownAt: this.shownAt,
+          step: this.currentEntry.keys.kind === 'seq' ? this.sequenceStep : 0,
+        }
       : null;
   }
 
@@ -179,12 +186,29 @@ export class Round {
     if (events.some((event) => event.type === 'skip')) return events;
 
     const entry = this.currentEntry;
-    if (attemptMatches(attempt, entry)) {
+    const sequence = entry.keys.kind === 'seq' ? entry.keys : null;
+    let matched = false;
+    if (sequence) {
+      matched = sequenceStepMatches(attempt, sequence, this.sequenceStep);
+      if (matched) {
+        this.sequenceStep += 1;
+        if (this.sequenceStep < sequence.codes.length) {
+          events.push({ type: 'step', entry, done: this.sequenceStep, of: sequence.codes.length });
+          return events;
+        }
+      } else {
+        this.sequenceStep = 0;
+      }
+    } else {
+      matched = attemptMatches(attempt, entry);
+    }
+    if (matched) {
       const ms = now - this.shownAt;
       const hinted = this.hintShown;
       this.streak = hinted ? 0 : this.streak + 1;
       this.bestStreak = Math.max(this.bestStreak, this.streak);
-      const base = hinted ? HINTED_POINTS : speedPoints(ms, this.config.hintAfterMs);
+      const scoringMs = sequence ? Math.max(0, ms - 250 * (sequence.codes.length - 1)) : ms;
+      const base = hinted ? HINTED_POINTS : speedPoints(scoringMs, this.config.hintAfterMs);
       const points = Math.round(base * TIER_FACTOR[entry.tier] * (hinted ? 1 : streakFactor(this.streak)));
       this.scoreTotal += points;
       const record: PromptRecord = {
@@ -263,6 +287,7 @@ export class Round {
     this.shownAt = now;
     this.hintShown = false;
     this.wrongOnPrompt = 0;
+    this.sequenceStep = 0;
     this.promptIndex += 1;
     return { type: 'prompt', entry, index: this.promptIndex };
   }
