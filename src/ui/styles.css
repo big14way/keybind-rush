@@ -594,6 +594,8 @@ a.ghost {
   display: flex;
   flex-direction: column;
   gap: calc(var(--u) * 0.4);
+  /* The line under the score wraps; the figures beside it keep their width. */
+  min-width: 0;
 }
 
 .result-score {
@@ -634,6 +636,7 @@ a.ghost {
   display: grid;
   grid-template-columns: repeat(2, auto);
   gap: calc(var(--u) * 1) calc(var(--u) * 4);
+  flex: none;
 }
 
 .stat {
@@ -646,6 +649,7 @@ a.ghost {
   font-size: calc(var(--u) * 2.8);
   font-weight: 700;
   line-height: 1.15;
+  white-space: nowrap;
 }
 
 .stat-label {

@@ -831,6 +831,8 @@ function handle(events: RoundEvent[]): void {
         if (round?.current?.hintShown && event.livesLeft !== 0) {
           answerLine('bad', `Not that one. ${VERB}`, capElements(event.entry.keys, 'is-hint'));
           panel?.hint(event.entry, 0);
+          // A combo starts again from its first key, so every key of it is lit again.
+          keyboard.hint(capsFor(event.entry.keys).map((cap) => cap.code));
         }
         pulse('is-wrong');
         sound.wrong();
