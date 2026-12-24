@@ -6,9 +6,9 @@ event or ability combos at a fan event, and you leave with a card of your three 
 Entry for the Cloud9 x JetBrains "Sky's The Limit" Hackathon 2026, Category 3 (Event Mini Game).
 
 **Play it: https://keybindrush.vercel.app** (the Arena deck: https://keybindrush.vercel.app/?deck=arena).
+Leave the start screen alone for nine seconds and a demo plays. Nothing to install, no account.
 
 **Demo video (2 min 21 s): https://youtu.be/hRE8zCMevL4**
-Leave the start screen alone for nine seconds and a demo plays. Nothing to install, no account.
 
 ![A shortened round of Keybind Rush: prompts, the keys lighting up as a hint, a wrong key, and the result](docs/screens/round.gif)
 
