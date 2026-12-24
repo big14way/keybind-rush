@@ -1,0 +1,17 @@
+node_modules/
+dist/
+.DS_Store
+*.log
+.env
+.env.*
+.vercel/
+test-results/
+playwright-report/
+
+# WebStorm: keep the shared project files, leave out per-user state
+.idea/workspace.xml
+.idea/usage.statistics.xml
+.idea/shelf/
+.idea/httpRequests/
+.idea/dataSources.local.xml
+.idea/AugmentWebviewStateStore.xml
