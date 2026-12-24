@@ -1,0 +1,49 @@
+# Plays the built game at real speed with real key events for a set time and records how the page
+# holds up. Started by hand; the report it prints is committed under data/soak/.
+name: Endurance run
+
+on:
+  workflow_dispatch:
+    inputs:
+      minutes:
+        description: How long to play, in minutes
+        default: '120'
+      system:
+        description: Machine (ubuntu-latest or windows-latest)
+        default: ubuntu-latest
+      browser:
+        description: chrome or edge
+        default: chrome
+
+permissions:
+  contents: read
+
+jobs:
+  play:
+    runs-on: ${{ inputs.system }}
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Build the game
+        run: |
+          npm install --global pnpm@10
+          pnpm install --frozen-lockfile
+          pnpm build
+      - name: Play (Windows)
+        if: runner.os == 'Windows'
+        run: python tools/delivery/endure.py --browser ${{ inputs.browser }} --dist dist --minutes ${{ inputs.minutes }} --out endurance.json
+      - name: Play (Linux, on a virtual display)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb xdotool openbox
+          xvfb-run -a -s "-screen 0 1440x900x24" python3 tools/delivery/endure.py --browser ${{ inputs.browser }} --dist dist --minutes ${{ inputs.minutes }} --out endurance.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: endurance
+          path: endurance.json
+          if-no-files-found: ignore

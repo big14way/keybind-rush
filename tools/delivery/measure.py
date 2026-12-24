@@ -50,15 +50,35 @@ REPORTER = """
     if (e.repeat) return;
     post('/key', { code: e.code, ctrl: e.ctrlKey, alt: e.altKey, shift: e.shiftKey, meta: e.metaKey });
   }, true);
+  let errors = 0;
+  addEventListener('error', () => { errors += 1; });
+  addEventListener('unhandledrejection', () => { errors += 1; });
+  const stored = () => {
+    try { return JSON.parse(localStorage.getItem('keybind-rush.scores.v1') || '[]').length; } catch { return -1; }
+  };
+  let rows = 0;
+  let beats = 0;
   setInterval(() => {
+    if (beats++ % 20 === 0 && window.keybindRush) rows = stored();
     const button = [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Fullscreen');
     const box = button ? button.getBoundingClientRect() : null;
+    const game = window.keybindRush || null;
+    const screen = game && game.screen ? game.screen() : '';
+    const current = game && game.current ? game.current() : null;
+    const summary = game && game.summary && screen === 'result' ? game.summary() : null;
     post('/beat', {
       focus: document.hasFocus(),
       visible: document.visibilityState === 'visible',
       fullscreen: !!document.fullscreenElement,
       lock: window.__lock || 'off',
-      screen: window.keybindRush && window.keybindRush.screen ? window.keybindRush.screen() : '',
+      screen,
+      // For the endurance run (tools/delivery/endure.py): what the game asks, and how the page is doing.
+      current: current ? { id: current.id, keys: current.keys } : null,
+      summary: summary ? { score: summary.score, hits: summary.hits, hinted: summary.hinted, skipped: summary.skipped, wrong: summary.wrong, reason: summary.reason } : null,
+      errors,
+      nodes: document.getElementsByTagName('*').length,
+      heap: performance.memory ? performance.memory.usedJSHeapSize : null,
+      rows,
       button: box ? { x: box.left + box.width / 2, y: box.top + box.height / 2 } : null,
       view: { sx: screenX, sy: screenY, ow: outerWidth, oh: outerHeight, iw: innerWidth, ih: innerHeight, dpr: devicePixelRatio },
       agent: navigator.userAgent,
@@ -310,6 +330,15 @@ class Windows:
         for vk in MODIFIER_VK.values():
             self._key(vk, True, vk == 0x5B)
 
+    def double(self, key):
+        """A modifier tapped twice, such as Shift Shift."""
+        vk = MODIFIER_VK['shift' if key == 'Shift' else 'ctrl']
+        for _ in range(2):
+            self._key(vk, False)
+            time.sleep(0.04)
+            self._key(vk, True)
+            time.sleep(0.09)
+
     def find_window(self, part):
         found = []
 
@@ -410,6 +439,13 @@ class Linux:
 
     def release_modifiers(self):
         self._run('keyup', 'ctrl', 'alt', 'shift', 'super')
+
+    def double(self, key):
+        """A modifier tapped twice, such as Shift Shift."""
+        name = 'Shift_L' if key == 'Shift' else 'Control_L'
+        for _ in range(2):
+            self._run('key', name)
+            time.sleep(0.09)
 
     def find_window(self, part):
         # A browser has several X windows with the page's name; the one to use is the largest.
@@ -522,7 +558,7 @@ class Rig:
             self.process = subprocess.Popen([
                 self.exe, f'--user-data-dir={self.profile}', '--no-first-run', '--no-default-browser-check',
                 '--disable-search-engine-choice-screen', '--disable-features=PrivacySandboxSettings4',
-                '--start-maximized', *target,
+                '--enable-precise-memory-info', '--start-maximized', *target,
             ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=sys.platform != 'win32')
             title = GAME_TITLE if self.mode == 'game' else TITLE
             deadline = time.monotonic() + 30
