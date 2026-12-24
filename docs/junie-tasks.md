@@ -370,3 +370,66 @@ Prompt:
 > Tests: update the existing setDrill and toCsv tests for the new signature, field and column, and add tests for each rule above, including: no rows; rows with no drill; a mix; a row whose drillFromMemory or drillBefore is larger than its drillAsked; missing drillBefore on a drilled row; drillAsked of 0, NaN and 2.9; the example sentence word for word; each singular form; and that drillStats does not change the array it is given.
 >
 > Follow .junie/AGENTS.md. Do not change any file other than src/store.ts, tests/store.test.ts, src/drill-stats.ts, tests/drill-stats.test.ts, and the one line in src/main.ts named above. Finish only when 'pnpm test' and 'pnpm typecheck' both pass. Do not commit.
+
+## 11. Counting how each prompt went, per day and deck (24 December 2026)
+
+- Session: `session-261224-123423-1okk`, model `junie-lite/gpt-6-luna` (free Junie Lite plan), 36 model calls. Started from the command line; listed in WebStorm under Agent Sessions.
+- Files it created: `src/tally.ts` (157 lines) and `tests/tally.test.ts` (222 lines). Nothing else.
+- Checked afterwards: before committing, both files were opened in WebStorm in JetBrains Air's Code Review (WebStorm marked nothing in `tally.ts`); a new file cannot be scrolled there with the clicks available, so the whole of `tally.ts` was also read from disk against the prompt. "All Tests" run from WebStorm: 218 passed, with the screens that use the module in place; `pnpm typecheck` passes. One scripted round in Chromium wrote its three prompts into the stored counts. Committed unchanged.
+
+Prompt:
+
+> The game should keep a count, per day and per deck, of how each prompt went for the people who played: how often it was asked, answered from memory, answered only after the hint, or skipped. Staff and the second screen will use it to show which shortcuts the day's players did not know. Write the module for it: a new file src/tally.ts with tests in tests/tally.test.ts. Do not wire it into any screen; that is done separately.
+>
+> Read src/store.ts first and follow its style (storage passed in as an argument with localStorage as the default, broken stored data never throws, a write that fails is swallowed).
+>
+>    export interface PromptTally {
+>      /** Times the prompt was shown and then answered or skipped. */
+>      asked: number;
+>      /** Answered before the hint. */
+>      fromMemory: number;
+>      /** Answered after the hint was showing. */
+>      hinted: number;
+>      /** Not answered before the game moved on. */
+>      skipped: number;
+>    }
+>
+>    /** Entry id -> its counts. */
+>    export type DeckTally = Record<string, PromptTally>;
+>
+>    /** Day (as dayOf in src/store.ts gives it, "2026-12-24") -> deck id -> counts. */
+>    export type Tallies = Record<string, Record<string, DeckTally>>;
+>
+>    export interface TallyRecord {
+>      id: string;
+>      outcome: 'hit' | 'hinted' | 'skipped';
+>    }
+>
+>    export interface HardRow extends PromptTally {
+>      id: string;
+>    }
+>
+> Functions:
+>
+> 1. addRound(tallies: Tallies, day: string, deck: string, records: readonly TallyRecord[]): Tallies
+>    Pure. Returns a new Tallies with the records counted in; the object given, and everything inside it, is left unchanged (other days and decks may be shared by reference, but nothing is mutated). Each record adds 1 to asked and 1 to fromMemory ('hit'), hinted ('hinted') or skipped ('skipped') of its id. The same id may appear several times in one round. An empty records list returns tallies with the same content (it must not add an empty day or deck).
+>
+> 2. loadTallies(storage: Pick<Storage, 'getItem'> = localStorage): Tallies
+>    Reads the key 'keybind-rush.tally.v1'. Anything that is not the expected shape is dropped piece by piece: a non-object at any level is skipped, and a count that is not a finite number of 0 or more counts as 0 (counts are floored). A prompt whose asked is 0 after cleaning is dropped, and a deck or day left with nothing is dropped. Broken JSON or a missing key gives {}.
+>
+> 3. saveTallies(tallies: Tallies, storage: Pick<Storage, 'setItem'> = localStorage): Tallies
+>    Writes under the same key, swallows a failing setItem, returns tallies.
+>
+> 4. dropDay(tallies: Tallies, day: string): Tallies
+>    Pure. The same tallies without that day; unchanged content if the day is not there.
+>
+> 5. hardest(deck: DeckTally | undefined, minAsked = 3, limit = 5): HardRow[]
+>    The prompts the players knew least. Only prompts with asked >= minAsked. Ordered by the share fromMemory / asked, lowest first; ties by asked, highest first; then by id in plain string order. At most limit rows. undefined or an empty deck gives [].
+>
+> 6. tallyCsv(tallies: Tallies, nameOf: (deck: string, id: string) => string): string
+>    Header: day,deck,id,name,asked,from_memory,hinted,skipped
+>    One line per prompt, ordered by day, then deck, then id (plain string order). Lines end with \r\n, the header included, as toCsv in src/store.ts does. A field containing a comma, a double quote, a carriage return or a line feed is wrapped in double quotes with inner quotes doubled, and a name starting with =, +, - or @ gets a leading apostrophe, both exactly as toCsv does it. With no data the result is the header line alone.
+>
+> Tests in tests/tally.test.ts for every rule above, including: addRound does not change its input (freeze the input with Object.freeze at every level and check nothing throws and the input still equals a copy taken before); two rounds on the same day and deck add up; a second deck and a second day stay separate; every kind of broken stored data in loadTallies (not JSON, an array, null, a number where an object should be, negative, NaN and fractional counts, asked 0); save then load gives the same tallies; setItem that throws; dropDay; hardest with ties at each level, with minAsked and limit, and with a prompt that was never answered from memory; tallyCsv ordering, escaping and the empty case.
+>
+> Follow .junie/AGENTS.md. Create only src/tally.ts and tests/tally.test.ts and change no other file. Finish only when 'pnpm test' and 'pnpm typecheck' both pass. Do not commit.
