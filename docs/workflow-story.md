@@ -5,7 +5,7 @@ build was still going; the numbers are from that day.
 
 This was my first project in a JetBrains IDE. I built it with two coding agents. Claude Code was the
 lead: it wrote most of the code, wrote the prompts for the second agent, and operated WebStorm on my
-Mac. Junie, JetBrains' coding agent, was given 15 bounded tasks. I chose the idea and made the calls:
+Mac. Junie, JetBrains' coding agent, was given 16 bounded tasks. I chose the idea and made the calls:
 the name, what went live, what was good enough. I tested it on my Mac and my iPhone.
 
 When I signed up for the hackathon I named three problems I have with AI coding: keeping track of its
@@ -23,7 +23,7 @@ and the IDE agree.
 
 Junie did best with a pure function, the files it may touch named, and the tests it must add spelled
 out. A rules file, [`.junie/AGENTS.md`](../.junie/AGENTS.md), holds what must never happen, such as
-typing a shortcut by hand instead of generating it from JetBrains' own keymap files. All 15 tasks
+typing a shortcut by hand instead of generating it from JetBrains' own keymap files. All 16 tasks
 were committed as Junie wrote them.
 
 ## Knowing whether it is correct
@@ -50,6 +50,6 @@ each task where it happened.
 
 ## In numbers
 
-15 Junie tasks, 607 model calls between them on the free Junie Lite plan, 15 commits of Junie's own.
-Nine of the tasks (7 to 15) went through Air's Code Review before they were committed. The project
-had 274 tests on the day this was written.
+16 Junie tasks, 641 model calls between them on the free Junie Lite plan, 16 commits of Junie's own.
+Ten of the tasks (7 to 16) went through Air's Code Review before they were committed. The project
+had 286 tests on the day this was written.

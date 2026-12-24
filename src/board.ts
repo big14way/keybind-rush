@@ -7,6 +7,7 @@ import { type LiveState, openLiveLink } from './live.ts';
 import { loadSettings } from './settings.ts';
 import { dayBoard, dayOf, loadLocks, loadScores, ranked, type ScoreRow } from './store.ts';
 import { hardest, loadTallies } from './tally.ts';
+import { beatenBy, targetOf, withTarget } from './target.ts';
 import { clear, el } from './ui/dom.ts';
 import { registerOffline } from './offline.ts';
 
@@ -54,14 +55,29 @@ function render(): void {
   const eventName = settings.eventName;
   const liveNow = live && performance.now() - liveAt < LIVE_STALE_MS ? live : null;
   const hard = hardest(loadTallies()[dayOf(now)]?.[settings.deck], HARDEST_MIN_ASKED, 1)[0];
+  const target = targetOf(settings);
 
   // Skip the DOM work when nothing visible changed.
-  const next = JSON.stringify([todays.slice(0, ROWS).map((r) => r.id), all.length, liveNow, lastRowId, dayOf(now), board.closedAt, eventName, settings.deck, hard]);
+  const next = JSON.stringify([todays.slice(0, ROWS).map((r) => r.id), all.length, liveNow, lastRowId, dayOf(now), board.closedAt, eventName, settings.deck, hard, target]);
   if (next === signature) return;
   signature = next;
 
   const list = el('ol', { class: 'b-list' });
-  todays.slice(0, ROWS).forEach((score, index) => list.append(row(score, index + 1)));
+  // A score staff put up to beat takes one line of the list, where it ranks.
+  for (const line of withTarget(todays.slice(0, target ? ROWS - 1 : ROWS), target)) {
+    list.append(
+      line.kind === 'target'
+        ? el(
+            'li',
+            { class: 'b-row is-target' },
+            el('span', { class: 'b-rank' }, '★'),
+            el('span', { class: 'b-name' }, line.target.name),
+            el('span', { class: 'b-hits' }, 'the score to beat'),
+            el('span', { class: 'b-score' }, number(line.target.score)),
+          )
+        : row(line.row, line.place),
+    );
+  }
   if (todays.length === 0) list.append(el('li', { class: 'b-empty' }, 'No scores yet today. Walk up and set the first one.'));
 
   const stat = (value: string, label: string) =>
@@ -98,6 +114,7 @@ function render(): void {
       stat(number(board.played), 'played today'),
       stat(number(ofDeck.length), 'played in all'),
       stat(best ? number(best.score) : 'none', best ? `all-time best · ${best.name}` : 'all-time best'),
+      target ? stat(number(beatenBy(todays, target)), `beat ${target.name} today`) : null,
       hard
         ? el(
             'div',

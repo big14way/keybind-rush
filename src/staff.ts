@@ -111,6 +111,8 @@ function setupSection(): HTMLElement {
     ['yes', 'Offer it on the result screen'],
     ['no', 'No drill'],
   ]);
+  const targetScore = input('number', String(settings.targetScore), { min: String(LIMITS.targetScore[0]), max: String(LIMITS.targetScore[1]) });
+  const targetName = input('text', settings.targetName, { maxlength: String(LIMITS.targetName), placeholder: 'Empty shows "The house"' });
   const signupUrl = input('url', settings.signupUrl, { placeholder: 'https://… (leave empty for no QR code)' });
   const signupLabel = input('text', settings.signupLabel, { maxlength: String(LIMITS.signupLabel) });
   const publicUrl = input('url', settings.publicUrl, { placeholder: 'https://… (only if this machine runs the game locally)' });
@@ -130,6 +132,8 @@ function setupSection(): HTMLElement {
       fnHint: fnHint.value === 'yes',
       mute: mute.value === 'yes',
       drill: drill.value === 'yes',
+      targetScore: Number(targetScore.value),
+      targetName: targetName.value,
       signupUrl: typedUrl,
       signupLabel: signupLabel.value,
       publicUrl: publicUrl.value,
@@ -158,6 +162,8 @@ function setupSection(): HTMLElement {
       field('fn hint', 'Only matters on the macOS keymap.', fnHint),
       field('Sound', '', mute),
       field('Drill after the round', "The player's three slowest prompts again, once each, with no score.", drill),
+      field('Score to beat', '0 for none. Shown on the start screen, the result and the board.', targetScore),
+      field('Whose score it is', 'A guest, a team member, anyone at your event.', targetName),
       field('Sign-up link', 'Shown as a QR code on the result screen.', signupUrl),
       field('Words next to the QR code', '', signupLabel),
       field(

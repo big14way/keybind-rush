@@ -135,6 +135,18 @@
   border-color: var(--hint);
 }
 
+/* The score staff put up to beat. */
+.b-row.is-target {
+  border-style: dashed;
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.b-row.is-target .b-rank,
+.b-row.is-target .b-hits {
+  color: var(--accent);
+}
+
 .b-row.is-first .b-rank,
 .b-row.is-first .b-score {
   color: var(--hint);

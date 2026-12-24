@@ -583,3 +583,47 @@ Prompt:
 > Tests, added to tests/round.test.ts in a new describe block ("a taught first prompt"), using the helpers already in that file where they fit. Cover at least: start() returning prompt then hint; no second hint from tick(); the record, points and streak of a correct answer on the taught prompt for a chord entry and for a sequence entry; the second prompt giving normal speed points and a streak of 1; a wrong press on the taught prompt (no life lost, summary().wrong is 0, the record's wrong is 1, the round goes on, a press inside wrongLockMs is ignored); three wrong presses on the taught prompt not ending a round with lives: 3; a taught prompt left to time out; summary().hinted and summary().slowest leaving the taught record out while summary().records keeps it; `once: true` with teachFirst: true teaching nothing; and teachFirst: false behaving as before.
 >
 > Follow .junie/AGENTS.md. Do not change any file other than src/engine/round.ts and tests/round.test.ts. Finish only when `pnpm test` and `pnpm typecheck` both pass.
+
+## 16. A score to beat, set by booth staff (24 December 2026)
+
+- Why: at a booth, staff often put up a score for visitors to chase: a guest's, a team member's, or a round number. The game ships no names; staff type one at their own event.
+- Session: `session-261224-175526-1tyl`, model `junie-lite/gpt-6-luna` (free Junie Lite plan), 34 model calls. Started from the command line; listed in WebStorm under Agent Sessions as "Add Booth Score Targets and Pure Display Helpers".
+- Files it changed: `src/settings.ts` (+19, -2), `tests/settings.test.ts` (+32, -1), and two new files, `src/target.ts` (43 lines) and `tests/target.test.ts` (83 lines). Nothing else.
+- Checked afterwards: before committing, the change was opened in JetBrains Air's Code Review in WebStorm; the differences in `settings.ts` were stepped through and `settings.test.ts` was opened (the two new files, which the review lists as unversioned, were read in full from the working tree, `withTarget` and its tie rule line by line). "All Tests" was then run from WebStorm: 286 passed. Committed unchanged.
+- Used afterwards by Claude Code, in the next commit: the start screen shows the score to beat, the result says how far the player was from it, the list of today's best and the second-screen board show it as a marked line where it ranks, the board counts who beat it today, and the staff page has the two fields.
+
+Prompt:
+
+> At a booth, staff often put up a score for visitors to beat: a guest's score, a team member's, or just a round number. Add that to the booth settings, and add the small pure functions the screens will use for it. The screens themselves are not part of this task.
+>
+> Read src/settings.ts, tests/settings.test.ts and src/store.ts first.
+>
+> 1. In src/settings.ts:
+>    a. BoothSettings gets two fields, each with a one-line comment, placed after `drill`:
+>       `targetName: string` (who set the score to beat; may be empty) and `targetScore: number` (0 means there is no score to beat).
+>    b. DEFAULT_SETTINGS: targetName '' and targetScore 0.
+>    c. LIMITS gets `targetName: 12` and `targetScore: [0, 99999]`.
+>    d. cleanSettings cleans them the way the fields around them are cleaned: targetName with the existing `text` helper and its limit, targetScore with the existing `clamp` helper and its limits. The name is kept even when the score is 0.
+>    e. withQuery: `?target=3200` overrides targetScore and `?targetname=ZED` overrides targetName for one visit. Add both to the comment above withQuery.
+>
+> 2. A new file src/target.ts with named exports only, no DOM, no storage:
+>    a. `interface Target { name: string; score: number }`
+>    b. `targetOf(settings: Pick<BoothSettings, 'targetName' | 'targetScore'>): Target | null`
+>       Returns null when targetScore is 0 or less. Otherwise the score and the name; an empty name becomes 'The house'.
+>    c. `startLine(target: Target): string`
+>       'Score to beat: ZED, 3,200'. Numbers in every function of this file are written with toLocaleString('en-US').
+>    d. `targetLine(target: Target, score: number): string`, the sentence for the result screen:
+>       score above the target: 'You beat ZED by 150.'
+>       score equal to the target: 'You tied ZED. One more point beats it.'
+>       score below the target: '1,200 short of ZED.'
+>    e. `type BoardLine<T> = { kind: 'player'; row: T; place: number } | { kind: 'target'; target: Target }`
+>       `withTarget<T extends { score: number }>(rows: readonly T[], target: Target | null): BoardLine<T>[]`
+>       `rows` are already in board order (highest score first) and their order is kept. Every row becomes a 'player' line with place 1, 2, 3 and so on. With a target, one 'target' line is added: after every row whose score is above the target's, and before the first row whose score is equal to or below it (a tie has not beaten it). With no rows the result is just the target line. With target null there are only player lines. The input array is not changed.
+>    f. `beatenBy<T extends { score: number }>(rows: readonly T[], target: Target): number`
+>       How many rows have a score above the target's.
+>
+> 3. Tests:
+>    a. tests/settings.test.ts: defaults; cleaning of both fields (text trimmed and cut to 12 characters, a non-string name becoming '', a score below 0 or above 99999 or not a number); the name kept when the score is 0; both address overrides; saving and loading keeps them.
+>    b. A new tests/target.test.ts covering every function above, including: a negative or zero score giving null; the empty-name fallback; thousands separators in all three sentences and in startLine; the tie sentence; withTarget with the target above everyone, between rows, tied with a row (the target line comes before the tied row), below everyone, with no rows, and with target null; places counting players only; the input array left unchanged; beatenBy with ties not counted.
+>
+> Follow .junie/AGENTS.md. Do not change any file other than src/settings.ts, src/target.ts, tests/settings.test.ts and tests/target.test.ts. Finish only when `pnpm test` and `pnpm typecheck` both pass.

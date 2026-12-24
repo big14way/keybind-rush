@@ -11,6 +11,7 @@ import { pickChoices } from './choices.ts';
 import { cardPageUrl, loadSettings, withQuery } from './settings.ts';
 import { dayBoard, dayOf, loadLocks, loadScores, saveScore, setDrill, type ScoreRow } from './store.ts';
 import { addRound, loadTallies, saveTallies } from './tally.ts';
+import { startLine, targetLine, targetOf, withTarget } from './target.ts';
 import { clear, el } from './ui/dom.ts';
 import { createEditor, type MiniEditor } from './ui/editor.ts';
 import { createKeyboard, type OnScreenKeyboard } from './ui/keyboard.ts';
@@ -288,17 +289,26 @@ function header(): HTMLElement {
 function boardList(rows: ScoreRow[], highlightId?: string): HTMLElement {
   const list = el('ol', { class: 'board-list' });
   if (rows.length === 0) list.append(el('li', { class: 'board-empty' }, 'No scores yet today. Be the first.'));
-  rows.forEach((row, index) => {
+  // A score staff put up to beat sits in the list where it ranks, marked as theirs.
+  for (const line of withTarget(rows, targetOf(settings))) {
     list.append(
-      el(
-        'li',
-        { class: row.id === highlightId ? 'is-you' : '' },
-        el('span', { class: 'board-rank' }, String(index + 1)),
-        el('span', { class: 'board-name' }, row.name),
-        el('span', { class: 'board-score' }, String(row.score)),
-      ),
+      line.kind === 'target'
+        ? el(
+            'li',
+            { class: 'is-target' },
+            el('span', { class: 'board-rank' }, '★'),
+            el('span', { class: 'board-name' }, line.target.name),
+            el('span', { class: 'board-score' }, String(line.target.score)),
+          )
+        : el(
+            'li',
+            { class: line.row.id === highlightId ? 'is-you' : '' },
+            el('span', { class: 'board-rank' }, String(line.place)),
+            el('span', { class: 'board-name' }, line.row.name),
+            el('span', { class: 'board-score' }, String(line.row.score)),
+          ),
     );
-  });
+  }
   return list;
 }
 
@@ -311,6 +321,7 @@ function showAttract(): void {
   link.send({ type: 'idle' });
   const best = dayBoard(loadScores(scoreStorage), Date.now(), loadLocks(), DECK_ID).rows.slice(0, 5);
   const count = entriesForThisMachine().length;
+  const target = targetOf(settings);
   const fullscreen = el('button', { class: 'ghost', type: 'button' }, 'Fullscreen');
   fullscreen.addEventListener('click', () => void goFullscreen());
   app.append(
@@ -326,6 +337,7 @@ function showAttract(): void {
       el('h1', {}, deck.headline[0], el('br'), deck.headline[1]),
       el('p', { class: 'lede' }, touch ? deck.ledeTouch : deck.lede),
       deck.kit.length > 0 ? kitGrid() : null,
+      target ? el('p', { class: 'target-line' }, startLine(target)) : null,
       el('p', { class: 'cta' }, touch ? 'Tap to start' : 'Press any key to start'),
     ),
     el('aside', { class: 'side' }, el('h2', {}, "Today's best"), boardList(best)),
@@ -554,6 +566,7 @@ function showResult(summary: RoundSummary): void {
   link.send({ type: 'score', row });
   const place = todays.findIndex((r) => r.id === row.id) + 1;
   // After staff close the day's board a run is still saved, but it no longer takes a place.
+  const target = targetOf(settings);
   const standing = place > 0 ? `place ${place} of ${todays.length} today` : "today's board is closed, so this run is practice";
 
   const codes = el('div', { class: 'codes' });
@@ -611,6 +624,7 @@ function showResult(summary: RoundSummary): void {
           el('p', { class: 'eyebrow' }, summary.reason === 'lives' ? 'Out of lives' : "Time's up"),
           el('h1', { class: 'result-score' }, String(summary.score), el('span', { class: `rank is-level-${rank.level}` }, rank.title)),
           el('p', { class: 'lede' }, `${callsign} · ${standing}${nextRank}`),
+          target ? el('p', { class: `target-line${summary.score > target.score ? ' is-beaten' : ''}` }, targetLine(target, summary.score)) : null,
         ),
         el(
           'div',
