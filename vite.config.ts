@@ -8,8 +8,6 @@ export default defineConfig({
     rollupOptions: {
       input: {
         game: resolve(import.meta.dirname, 'index.html'),
-        board: resolve(import.meta.dirname, 'board.html'),
-        card: resolve(import.meta.dirname, 'card.html'),
       },
     },
   },

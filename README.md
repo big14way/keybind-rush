@@ -5,8 +5,10 @@ event or ability combos at a fan event, and you leave with a card of your three 
 
 Entry for the Cloud9 x JetBrains "Sky's The Limit" Hackathon 2026, Category 3 (Event Mini Game).
 
-**Status (24 December 2026): work in progress.** The shortcut deck and the game engine exist and are
-tested. There is no screen to play on yet, and the game has not been played at a real event.
+**Status (24 December 2026): work in progress.** One deck (IDE shortcuts) can be played from start to
+finish in a browser: start screen, callsign, 60-second round, result with the three shortcuts to learn,
+and today's scores kept on the machine. Not built yet: the second-screen board, the staff panel, the
+take-home card with a QR code, and the Arena deck. The game has not been played at a real event.
 
 ## What exists today
 
@@ -14,7 +16,8 @@ tested. There is no screen to play on yet, and the game has not been played at a
 |---|---|---|
 | IDE deck: 59 macOS and 64 Windows/Linux prompts | `src/decks/ide.generated.ts` | Generated, tested |
 | Deck generator | `tools/` | Reads JetBrains' own keymap files; nothing is typed by hand |
-| Round engine: prompts, hints, lives, streaks, scoring | `src/engine/` | Tested, no screen yet |
+| Round engine: prompts, hints, lives, streaks, scoring | `src/engine/` | Tested |
+| Play screen with an on-screen keyboard that lights the answer | `src/main.ts`, `src/ui/` | Works; checked by hand in Chromium |
 | Key-delivery table for macOS | `data/delivery/macos-chromium.json` | 77 combinations measured |
 
 ## Where the shortcuts come from
@@ -47,10 +50,15 @@ Needs Node 22.18 or newer and pnpm.
 
 ```sh
 pnpm install
-pnpm test        # 44 tests
+pnpm dev         # play at the address it prints
+pnpm test        # 51 tests
 pnpm deck        # regenerate the deck from the keymap files
 pnpm typecheck
 ```
+
+Settings for a machine go in the address: `?keymap=mac` or `win`, `?seconds=60`, `?lives=3` (0 turns
+lives off), `?fkeys=0` to leave out F-key shortcuts, `?nav=1` if the keyboard has Delete/Home/End keys,
+`?mute=1`.
 
 ## Licence
 
