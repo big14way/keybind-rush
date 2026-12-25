@@ -70,7 +70,7 @@
    "src": "main.webm",
    "cut": [
     22.6,
-    36.4
+    44.6
    ],
    "crop": [
     1440,
@@ -81,8 +81,8 @@
    "max_speed": 1.2,
    "step": "03",
    "head": "Stuck? The keys light up after two seconds",
-   "sub": "A hinted answer still scores. A wrong key costs one of three lives.",
-   "vo": "Stuck? After two seconds the keys light up, and the answer still scores, only less. A wrong key costs one of three lives. Every prompt is read from JetBrains' own keymap files, so the game teaches the product it stands next to.",
+   "sub": "A hinted answer still scores. A wrong key costs one of three lives. Answers go by the letter printed on the key.",
+   "vo": "Stuck? After two seconds the keys light up, and the answer still scores, only less. A wrong key costs one of three lives. Every prompt is read from JetBrains' own keymap files, and an answer goes by the letter printed on the key, as it does in the IDE, so the game is not tied to a US keyboard.",
    "device_h": 800
   },
   {
@@ -187,15 +187,15 @@
    "cut": [
     [
      1.0,
-     13.0
+     12.0
     ],
     [
      16.0,
      18.6
     ],
     [
-     24.0,
-     31.0
+     24.1,
+     31.4
     ]
    ],
    "crop": [
@@ -207,8 +207,8 @@
    "max_speed": 1.7,
    "step": "08",
    "head": "One page for staff, and a deck for fan events",
-   "sub": "Deck, round length, the day's scores as a file, names kept off the board. Arena deck: ability combos.",
-   "vo": "Staff get one page: pick the deck, set the round, download the day's scores, close the board, and block names they don't want on a public screen. A second deck swaps shortcuts for ability combos, for a fan event.",
+   "sub": "Deck, level, round length, the day's scores as a file, names kept off the board. Arena deck: ability combos.",
+   "vo": "Staff get one page: pick the deck, keep a round to two-key shortcuts for a general crowd, download the day's scores, close the board, and block names they don't want on a public screen. A second deck swaps shortcuts for ability combos, for a fan event.",
    "device_h": 800
   },
   {
@@ -218,7 +218,7 @@
    "src": "webstorm.mp4",
    "cut": [
     0,
-    23
+    24
    ],
    "crop": [
     1920,
@@ -229,8 +229,8 @@
    "max_speed": 1.0,
    "step": "09",
    "head": "Built in WebStorm, with Junie and Air",
-   "sub": "17 Junie tasks, each prompt logged word for word; changes read in Air's Code Review before commit.",
-   "vo": "It was built in WebStorm. Junie, JetBrains' coding agent, wrote seventeen bounded pieces of it, from rules in the round engine to the callsign check. Every prompt is logged word for word in the repo, and since the seventh, each change was read in Air's Code Review before it was committed. The rest of the code was written with Claude Code.",
+   "sub": "20 Junie tasks, each prompt logged word for word; changes read in Air's Code Review before commit.",
+   "vo": "It was built in WebStorm. Junie, JetBrains' coding agent, wrote twenty bounded pieces of it, from rules in the round engine to the keyboard layouts. Every prompt is logged word for word in the repo, and since the seventh, each change was read in Air's Code Review, shown here, before it was committed. The rest of the code was written with Claude Code.",
    "device_h": 800
   },
   {
