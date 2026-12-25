@@ -4,7 +4,8 @@
 import { DECKS } from './decks/index.ts';
 import { entryName } from './decks/names.ts';
 import { type LiveState, openLiveLink } from './live.ts';
-import { loadSettings } from './settings.ts';
+import { boardDeck } from './board-deck.ts';
+import { loadSettings, setupSavedAt } from './settings.ts';
 import { dayBoard, dayOf, loadLocks, loadScores, ranked, type ScoreRow } from './store.ts';
 import { hardest, loadTallies } from './tally.ts';
 import { beatenBy, targetOf, withTarget } from './target.ts';
@@ -47,18 +48,20 @@ function render(): void {
   const now = Date.now();
   const all = loadScores();
   const settings = loadSettings();
-  // One machine runs one deck at a time, and scores from different decks are not comparable.
-  const board = dayBoard(all, now, loadLocks(), settings.deck);
+  // One board shows one deck, because scores from different decks are not comparable: the deck
+  // in the board's own address, else the one played last since staff saved the setup, else the setting.
+  const deck = boardDeck(query.get('deck'), all, now, settings.deck, setupSavedAt());
+  const board = dayBoard(all, now, loadLocks(), deck);
   const todays = board.rows;
-  const ofDeck = all.filter((score) => score.deck === settings.deck);
+  const ofDeck = all.filter((score) => score.deck === deck);
   const best = ranked(ofDeck)[0];
   const eventName = settings.eventName;
   const liveNow = live && performance.now() - liveAt < LIVE_STALE_MS ? live : null;
-  const hard = hardest(loadTallies()[dayOf(now)]?.[settings.deck], HARDEST_MIN_ASKED, 1)[0];
+  const hard = hardest(loadTallies()[dayOf(now)]?.[deck], HARDEST_MIN_ASKED, 1)[0];
   const target = targetOf(settings);
 
   // Skip the DOM work when nothing visible changed.
-  const next = JSON.stringify([todays.slice(0, ROWS).map((r) => r.id), all.length, liveNow, lastRowId, dayOf(now), board.closedAt, eventName, settings.deck, hard, target]);
+  const next = JSON.stringify([todays.slice(0, ROWS).map((r) => r.id), all.length, liveNow, lastRowId, dayOf(now), board.closedAt, eventName, deck, hard, target]);
   if (next === signature) return;
   signature = next;
 
@@ -106,7 +109,7 @@ function render(): void {
           el('span', { class: 'b-live-score' }, number(liveNow.score)),
           el('span', { class: 'b-live-time' }, `${liveNow.secondsLeft} s`),
         )
-      : el('section', { class: 'b-live' }, el('span', { class: 'b-live-tag' }, 'Free now'), el('span', { class: 'b-live-prompt' }, `${settings.seconds} seconds. ${DECKS[settings.deck].headline.join(' ')}`)),
+      : el('section', { class: 'b-live' }, el('span', { class: 'b-live-tag' }, 'Free now'), el('span', { class: 'b-live-prompt' }, `${settings.seconds} seconds. ${DECKS[deck].headline.join(' ')}`)),
     list,
     el(
       'footer',
@@ -119,7 +122,7 @@ function render(): void {
         ? el(
             'div',
             { class: 'b-stat is-name' },
-            el('span', { class: 'b-stat-value' }, entryName(settings.deck, hard.id)),
+            el('span', { class: 'b-stat-value' }, entryName(deck, hard.id)),
             el('span', { class: 'b-stat-label' }, `least known today · from memory ${hard.fromMemory} of ${hard.asked} times`),
           )
         : null,

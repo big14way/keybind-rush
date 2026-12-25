@@ -8,7 +8,7 @@ import { attemptMatches, InputReader } from './engine/input.ts';
 import type { DeckEntry, Platform } from './engine/types.ts';
 import { openLiveLink } from './live.ts';
 import { detectPlatform, keyboardLock, playable } from './platform.ts';
-import { type BoothSettings, cardPageUrl, LIMITS, loadSettings, saveSettings } from './settings.ts';
+import { type BoothSettings, cardPageUrl, LIMITS, loadSettings, markSetupSaved, saveSettings } from './settings.ts';
 import { entryName } from './decks/names.ts';
 import { drillLine, drillStats } from './drill-stats.ts';
 import { dayBoard, dayOf, loadLocks, loadScores, replaceScores, setLock, toCsv, today } from './store.ts';
@@ -127,6 +127,8 @@ function setupSection(): HTMLElement {
 
   const save = button('Save', 'main', () => {
     const typedUrl = signupUrl.value.trim();
+    // The board goes by this setup from now on, not by a round played on another deck before it.
+    markSetupSaved(Date.now());
     settings = saveSettings({
       ...settings,
       deck: deck.value as BoothSettings['deck'],

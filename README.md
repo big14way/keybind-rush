@@ -40,7 +40,7 @@ were slowest on, with a button to practise them.
 | A useful gamer skill | Hotkey recall and combo execution under a clock, on a developer's real tool |
 | A local live leaderboard on a second monitor, without Wi-Fi | `board.html` in a second window; "Without a network" below |
 | Use of JetBrains tools | "JetBrains tools used" below, [`docs/junie-tasks.md`](docs/junie-tasks.md) (every Junie prompt, word for word) and [`docs/workflow-story.md`](docs/workflow-story.md) |
-| Potential impact | The game is the sponsor's product: every prompt is read from JetBrains' own keymap files. The staff page downloads the day's scores as CSV and the board names the shortcut the day's visitors knew least |
+| Potential impact | The game is the sponsor's product: every prompt is read from JetBrains' own keymap files. For leads, staff paste a sign-up link on the staff page and every result screen shows it as a QR code beside the take-home card's. The staff page downloads the day's scores as CSV and the board names the shortcut the day's visitors knew least |
 
 ## JetBrains tools used
 
@@ -62,6 +62,11 @@ were slowest on, with a button to practise them.
   round's way of holding a prompt back until the keyboard is known. Each prompt, what Junie changed and what was checked afterwards is
   in `docs/junie-tasks.md`, and each has its own commit. Junie reads its rules from `.junie/AGENTS.md`.
 - The rest of the code was written with Claude Code.
+
+![WebStorm with Air's Code Review open on a change Junie made to the round engine](docs/screens/webstorm-code-review.png)
+
+Air's Code Review in WebStorm, open on Junie's change to `src/engine/round.ts` for task 18 before
+it was committed.
 
 How the two agents and the IDE were used together, and where that went wrong, is in
 [`docs/workflow-story.md`](docs/workflow-story.md).
@@ -126,12 +131,12 @@ by software).
 | Practice from the take-home card: the card's prompts asked once each, no score, nothing saved | `src/practice.ts`, `src/card.ts`, `src/main.ts` | Tested; one scripted run each in Chromium with keys and with taps in a phone-sized frame, from the card's own button |
 | Demo on an idle start screen: a bot plays through the same engine | `src/main.ts` | Works; checked by hand in Chromium |
 | Touch mode for phones and tablets | `src/main.ts`, `src/choices.ts` | Works in a phone-sized frame in Chromium with scripted taps, and on one real phone (an iPhone 17, played by the builder on 24 December 2026) |
-| Board for a second screen: today's scores, now playing, player counts | `board.html`, `src/board.ts`, `src/live.ts` | Works; checked by hand with two tabs in Chromium |
+| Board for a second screen: today's scores, now playing, player counts | `board.html`, `src/board.ts`, `src/live.ts` | Works; checked by hand with two tabs in Chromium. The board shows one deck: the one played last since staff saved the setup (so a round started from the Arena link shows up), or the one in its own address (`board.html?deck=arena`); one scripted round on each deck, the board read after each |
 | Staff page: setup, CSV download, closing the board, keyboard check | `staff.html`, `src/staff.ts`, `src/settings.ts`, `src/store.ts` | Works; checked by hand in Chromium. The keyboard check was tried with scripted key presses only |
 | Callsign check: a rude name (also spelled with digits, spaces or stretched letters) is swapped for a random callsign before it reaches the board; staff can add words of their own | `src/callsign.ts`, `tests/callsign.test.ts`, `src/staff.ts` | Works; 12 tests, and five names typed into the game by a script (a plain name and a number name kept, a rude one, a staff-banned one and an empty one swapped). A short built-in English list: it misses words, and it refuses a few real names that contain one |
-| Keyboards that are not US: an answer goes by the letter printed on the key, as in the IDE (on a German keyboard Undo is the key printed Z). The layout comes from the browser where it tells (Chrome, Edge) and is learnt from key presses elsewhere; the on-screen keyboard prints what the keys type; shortcuts on punctuation keys the keyboard has elsewhere are left out, and wait until the layout is known for sure | `src/engine/layout.ts`, `tests/layout.test.ts`, `src/keys.ts`, `src/ui/keyboard.ts`, `src/engine/round.ts` | Works; 43 tests, five real key tables run through the module, and seven rounds of the real game played with key events as US, German and French keyboards send them: 0 wrong presses, and no punctuation shortcut asked on German or French keys. Not tried on a physical German or French keyboard |
-| A warm-up and a two-key level: the first three prompts of a round need two keys at most; with Level set to "Two keys at most" every prompt does (34 of the 59 macOS prompts of the IDE deck, 33 of 64 on Windows, 12 of the 30 Arena combos) | `src/engine/simple.ts`, `tests/simple.test.ts`, `src/engine/round.ts`, `src/staff.ts` | Works; 16 tests, the real decks tried over 300 shuffles each, and four scripted rounds in a browser (no prompt over two keys at the two-key level, on both decks). Both levels share one board |
-| A score to beat, set by staff: a name and a score shown on the start screen, in the result ("You beat ZED by 150.") and on the board, with a count of who beat it today | `src/target.ts`, `tests/target.test.ts`, `src/staff.ts` | Works; 12 tests, and one scripted round with a target set, looked at on all three screens |
+| Keyboards that are not US: an answer goes by the letter printed on the key, as in the IDE (on a German keyboard Undo is the key printed Z). The layout comes from the browser where it tells (Chrome, Edge) and is learnt from key presses elsewhere; the on-screen keyboard prints what the keys type; shortcuts on punctuation keys the keyboard has elsewhere are left out, and wait until the layout is known for sure | `src/engine/layout.ts`, `tests/layout.test.ts`, `src/keys.ts`, `src/ui/keyboard.ts`, `src/engine/round.ts` | Works; unit-tested, five real key tables run through the module, and seven rounds of the real game played with key events as US, German and French keyboards send them: 0 wrong presses, and no punctuation shortcut asked on German or French keys. Not tried on a physical German or French keyboard |
+| A warm-up and a two-key level: the first three prompts of a round need two keys at most; with Level set to "Two keys at most" every prompt does (34 of the 59 macOS prompts of the IDE deck, 33 of 64 on Windows, 12 of the 30 Arena combos) | `src/engine/simple.ts`, `tests/simple.test.ts`, `src/engine/round.ts`, `src/staff.ts` | Works; unit-tested, the real decks tried over 300 shuffles each, and four scripted rounds in a browser (no prompt over two keys at the two-key level, on both decks). Both levels share one board |
+| A score to beat, set by staff: a name and a score shown on the start screen, in the result ("You beat ZED by 150.") and on the board, with a count of who beat it today | `src/target.ts`, `tests/target.test.ts`, `src/staff.ts` | Works; unit-tested, and one scripted round with a target set, looked at on all three screens |
 | QR codes, read back in tests by a separate QR reader | `src/ui/qr.ts`, `tests/qr.test.ts` | Tested; scanned off a laptop screen with an iPhone camera on 24 December 2026 |
 | Take-home card page and its link format | `card.html`, `src/card.ts`, `src/card-link.ts` | Works on the public address; opened on an iPhone from the QR code on 24 December 2026 |
 | Soak test: 1,000 rounds per deck by a bot, 0 errors, element count flat (never above 109), memory estimate not growing | `/?soak=1000`, `data/soak/` | Run on 24 December 2026 on macOS; a fast clock, not real hours |
@@ -162,7 +167,9 @@ with the built game in fullscreen from its own button.
 | Linux, Chrome 159 | 66 of 71 | 70 of 71 |
 
 The deck asks only for shortcuts measured as delivered where the game offers them, and a test fails
-if that stops being true. The Windows and Linux keys were sent by software on GitHub-hosted
+if that stops being true. That is why the start screen can show a smaller number than the deck
+holds: on a Mac in a plain tab it says 56 shortcuts, because three of the deck's 59 do not reach a
+page there. The Windows and Linux keys were sent by software on GitHub-hosted
 machines, not typed on a keyboard. Method, the shortcuts that did not arrive and the limits are in
 [`docs/key-delivery.md`](docs/key-delivery.md).
 
@@ -173,7 +180,7 @@ Needs Node 22.18 or newer and pnpm.
 ```sh
 pnpm install
 pnpm dev         # play at the address it prints
-pnpm test        # 360 tests
+pnpm test        # 365 tests
 pnpm deck        # regenerate the deck from the keymap files
 pnpm typecheck
 ```

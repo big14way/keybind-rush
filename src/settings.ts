@@ -153,6 +153,26 @@ export function saveSettings(settings: BoothSettings, storage: Pick<Storage, 'se
   return clean;
 }
 
+const SETUP_AT_KEY = 'keybind-rush.setup-at.v1';
+
+/** When staff last saved the machine setup, in milliseconds since the epoch; 0 if never. */
+export function setupSavedAt(storage: Pick<Storage, 'getItem'> = localStorage): number {
+  try {
+    const at = Number(storage.getItem(SETUP_AT_KEY));
+    return Number.isFinite(at) && at > 0 ? at : 0;
+  } catch {
+    return 0;
+  }
+}
+
+export function markSetupSaved(now: number, storage: Pick<Storage, 'setItem'> = localStorage): void {
+  try {
+    storage.setItem(SETUP_AT_KEY, String(now));
+  } catch {
+    // Storage blocked: the board keeps to the staff setting.
+  }
+}
+
 export interface SessionSettings extends BoothSettings {
   /** A fixed prompt order, for tests and demos. */
   seed: number | null;
