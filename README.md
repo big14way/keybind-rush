@@ -50,7 +50,7 @@ were slowest on, with a button to practise them.
 - **JetBrains Air** (inside WebStorm): Junie's sessions show up in its Agent Sessions panel. Since
   task 7, a task's changes are left uncommitted and gone through in Air's Code Review in WebStorm
   before they are committed.
-- **Junie** (JetBrains' coding agent, command line, free Lite plan): given twenty tasks so far: the
+- **Junie** (JetBrains' coding agent, command line, free Lite plan): given twenty tasks: the
   score export, the take-home card link, key sequences in the round engine, picking the four tap
   options for a phone, what the small editor shows for each action, the tests for the platform
   module, the title a round earns, the round engine's once mode for the drill, saving a drill's
@@ -61,12 +61,12 @@ were slowest on, with a button to practise them.
   with its two-key level, the module that works out which letter each key types, and the
   round's way of holding a prompt back until the keyboard is known. Each prompt, what Junie changed and what was checked afterwards is
   in `docs/junie-tasks.md`, and each has its own commit. Junie reads its rules from `.junie/AGENTS.md`.
-- The rest of the code so far was written with Claude Code.
+- The rest of the code was written with Claude Code.
 
 How the two agents and the IDE were used together, and where that went wrong, is in
 [`docs/workflow-story.md`](docs/workflow-story.md).
 
-## Status on 24 December 2026
+## Status on 25 December 2026
 
 Both decks can be played from start to finish in a browser. The builder has played it on a Mac and
 on an iPhone, and a script has played it at real speed for two hours. It has not been at a real
